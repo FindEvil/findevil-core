@@ -1,0 +1,177 @@
+artifact_type: browser_activity
+title: Browser activity
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Visits, Typed searches, Cookies, Saved logins, Session tabs, and Media
+  playbacks are HTTP Activity (Get). Downloads are File System Activity
+  (Create). See ADR-0003. Passwords and encrypted cookie blobs are never indexed.
+classes:
+  - class_uid: 4002
+    name: HTTP Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/http_activity
+    description: Visits, Typed searches, Cookies, Saved logins, Session tabs, Media playbacks
+  - class_uid: 1001
+    name: File System Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/file_activity
+    description: Downloads
+activity_mappings:
+  - source: Visit, Typed search, Cookie, Saved login, Session tab, or Media playback
+    activity_id: 4
+    meaning: Get
+    applies_to_class_uids: [4002]
+  - source: Download
+    activity_id: 1
+    meaning: Create
+    applies_to_class_uids: [1001]
+objects:
+  - name: http_request
+    fields:
+      - path: url.url
+        type: string
+        description: Full URL
+        required: false
+      - path: url.hostname
+        type: string
+        description: URL hostname
+        required: false
+      - path: url.path
+        type: string
+        description: URL path
+        required: false
+      - path: url.scheme
+        type: string
+        description: URL scheme
+        required: false
+  - name: file
+    fields:
+      - path: path
+        type: string
+        description: Download target path
+        required: false
+      - path: name
+        type: string
+        description: Download file name
+        required: false
+      - path: size
+        type: integer
+        description: Download size in bytes
+        required: false
+  - name: actor
+    fields:
+      - path: user.name
+        type: string
+        description: OS account from the evidence path
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Host name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+unmapped:
+  - path: record_kind
+    type: string
+    description: visit, download, typed_search, cookie, saved_login, session_tab, or media_playback
+    required: true
+  - path: browser_engine
+    type: string
+    description: chromium, firefox, safari, or webcache
+    required: true
+  - path: browser_product
+    type: string
+    description: chrome, edge, brave, firefox, safari, ie, …
+    required: false
+  - path: browser_profile
+    type: string
+    description: Browser profile folder
+    required: false
+  - path: visit_type
+    type: string
+    description: typed, link, auto_subframe, and other transitions
+    required: false
+  - path: download_state
+    type: string
+    description: complete, interrupted, in_progress, cancelled, unknown
+    required: false
+  - path: query
+    type: string
+    description: Typed search query
+    required: false
+  - path: url
+    type: string
+    description: Download source URL
+    required: false
+  - path: title
+    type: string
+    description: Visit page title
+    required: false
+  - path: cookie_name
+    type: string
+    description: Cookie name
+    required: false
+  - path: cookie_host
+    type: string
+    description: Cookie host
+    required: false
+  - path: cookie_path
+    type: string
+    description: Cookie path
+    required: false
+  - path: cookie_value
+    type: string
+    description: Plaintext cookie value when stored unencrypted
+    required: false
+  - path: value_encrypted
+    type: boolean
+    description: True when the cookie value is an OS-encrypted blob and omitted
+    required: false
+  - path: username
+    type: string
+    description: Saved-login username (never a password)
+    required: false
+  - path: password_present
+    type: boolean
+    description: Whether a password blob existed (value is never indexed)
+    required: false
+  - path: watch_time_s
+    type: integer
+    description: Media History watch time in seconds
+    required: false
+  - path: http_only
+    type: boolean
+    description: Cookie HttpOnly flag
+    required: false
+  - path: secure
+    type: boolean
+    description: Cookie Secure flag
+    required: false
+  - path: source_path
+    type: string
+    description: Evidence path of the browser database
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: false
+  - path: type
+    type: string
+    description: Artifact type literal browser_activity
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_browser_activity_ocsf.json

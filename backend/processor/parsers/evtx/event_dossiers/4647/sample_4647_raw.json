@@ -1,0 +1,26 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "HOST01.example.local",
+      "EventID": 4647,
+      "EventRecordID": 1021,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:36:12.899659Z"
+        }
+      }
+    },
+    "EventData": {
+      "TargetUserName": "jdoe",
+      "TargetDomainName": "EXAMPLE",
+      "TargetUserSid": "S-1-5-21-111-222-333-1001",
+      "TargetLogonId": "0x1a2b3c"
+    }
+  }
+}

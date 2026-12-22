@@ -1,0 +1,23 @@
+title: Baseline Hunt — Prefetch referencing staging or recovery tools
+id: c179a999-95a4-57a9-b822-d08d4138b5c1
+status: stable
+description: >
+  Weak family autoruns_prefetch — coarse staging pivot. HM-2b
+  baseline.family.autoruns_prefetch.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: prefetch
+tags:
+  - signal_only
+  - baseline.family.autoruns_prefetch
+detection:
+  selection:
+    search_blob|contains:
+      - vssadmin
+      - wbadmin
+      - powershell
+      - schtasks
+  condition: selection
+level: low

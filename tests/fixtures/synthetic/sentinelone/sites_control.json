@@ -1,0 +1,27 @@
+{
+  "data": {
+    "sites": [
+      {
+        "id": "9001002003",
+        "name": "Contoso Site",
+        "registrationToken": "FAKE-REGISTRATION-TOKEN-DO-NOT-STORE",
+        "licenses": {
+          "bundles": [
+            {
+              "name": "Control",
+              "displayName": "Control",
+              "sku": "Control"
+            }
+          ],
+          "modules": [],
+          "settings": [
+            {
+              "setting": "remote_shell_availability",
+              "value": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

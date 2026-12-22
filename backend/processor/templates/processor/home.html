@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Welcome to Find Evil</h1>
+<h1>Lets create a case</h1>
+<h1>Cases</h1>
+{% if cases %}
+    <ul>
+    {% for case in cases %}
+        <li>
+            <a href="{% url 'case_detail' case.id %}">{{ case.name }}</a>
+            <span class="delete-case" data-case-id="{{ case.id }}" style="color: red; cursor: pointer; margin-left: 10px;">❌</span>
+        </li>
+    {% endfor %}
+    </ul>
+{% else %}
+    <p>No cases available.</p>
+{% endif %}
+
+<a href="{% url 'create_case' %}">Create New Case</a>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const deleteButtons = document.querySelectorAll('.delete-case');
+    deleteButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const caseId = this.getAttribute('data-case-id');
+            const caseName = this.previousElementSibling.textContent;
+            if (confirm(`Are you sure you want to delete the case "${caseName}"? This action cannot be undone.`)) {
+                deleteCase(caseId);
+            }
+        });
+    });
+
+    function deleteCase(caseId) {
+        fetch(`/delete_case/${caseId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error deleting case: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while deleting the case.');
+        });
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+});
+</script>
+{% endblock %}

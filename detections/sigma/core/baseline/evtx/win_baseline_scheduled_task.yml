@@ -1,0 +1,27 @@
+title: Baseline Hunt — Scheduled task creation (4698/4702 or schtasks)
+id: 23837007-c3cf-5e12-8291-e3d9ba3ff8a1
+status: stable
+description: >
+  Task registration / schtasks evidence on the host. HM-2b baseline.family.scheduled_tasks.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: evtx
+tags:
+  - attack.persistence
+  - attack.t1053.005
+  - baseline.family.scheduled_tasks
+detection:
+  selection_event:
+    metadata.event_code:
+      - "4698"
+      - "4702"
+      - 4698
+      - 4702
+  selection_blob:
+    search_blob|contains: schtasks
+  condition: selection_event or selection_blob
+falsepositives:
+  - Software inventory agents
+level: medium

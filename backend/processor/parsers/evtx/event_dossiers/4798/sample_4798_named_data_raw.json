@@ -1,0 +1,60 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "WS-01.contoso.com",
+      "EventID": 4798,
+      "EventRecordID": 1002,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-06-01T12:05:00.000000Z"
+        }
+      }
+    },
+    "EventData": {
+      "Data": [
+        {
+          "Name": "SubjectUserSid",
+          "#text": "S-1-5-21-111-222-333-1001"
+        },
+        {
+          "Name": "SubjectUserName",
+          "#text": "alice"
+        },
+        {
+          "Name": "SubjectDomainName",
+          "#text": "CONTOSO"
+        },
+        {
+          "Name": "SubjectLogonId",
+          "#text": "0xabc123"
+        },
+        {
+          "Name": "TargetUserSid",
+          "#text": "S-1-5-21-111-222-333-1002"
+        },
+        {
+          "Name": "TargetUserName",
+          "#text": "bob"
+        },
+        {
+          "Name": "TargetDomainName",
+          "#text": "CONTOSO"
+        },
+        {
+          "Name": "CallerProcessId",
+          "#text": "0x1c34"
+        },
+        {
+          "Name": "CallerProcessName",
+          "#text": "C:\\Users\\alice\\AppData\\Local\\Temp\\SharpHound.exe"
+        }
+      ]
+    }
+  }
+}

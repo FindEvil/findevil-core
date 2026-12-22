@@ -1,0 +1,27 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+      "Computer": "HOST01.example.local",
+      "EventID": 1149,
+      "EventRecordID": 111,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-TerminalServices-RemoteConnectionManager"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:36:12.899659Z"
+        }
+      }
+    },
+    "UserData": {
+      "EventXML": {
+        "Param1": "jdoe",
+        "Param2": "EXAMPLE",
+        "Param3": "203.0.113.10"
+      }
+    }
+  }
+}

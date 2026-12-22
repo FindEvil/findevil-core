@@ -1,0 +1,10 @@
+{
+  "class_uid": 1001,
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "mft",
+  "file": {
+    "name": "HOW_TO_DECRYPT.txt",
+    "path": "/Users/alice/Documents/HOW_TO_DECRYPT.txt"
+  }
+}

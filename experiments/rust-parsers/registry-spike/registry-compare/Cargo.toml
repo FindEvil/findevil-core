@@ -1,0 +1,21 @@
+[package]
+name = "registry-compare"
+version = "0.1.0"
+edition = "2021"
+description = "Comparison harness for fe-registry vs notatin (registry spike)"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+fe-registry = { path = "../fe-registry" }
+# Pinned: notatin 1.0.1 needs nom 7.x; open `nom >=6` resolves to nom 8 and fails to build.
+# Lockfile pins nom = 7.1.3 (see Cargo.lock / README).
+notatin = "=1.0.1"
+nom = "=7.1.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[[bin]]
+name = "registry-compare"
+path = "src/bin/registry-compare.rs"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# EVTX bulk-action parity harness (#364 E3). Public/synthetic only.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:${PYTHONPATH}}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-file_processor.settings}"
+export DJANGO_USE_SQLITE_TESTS="${DJANGO_USE_SQLITE_TESTS:-1}"
+
+if [[ -f "$ROOT/backend/manage.py" ]]; then
+  cd "$ROOT/backend"
+  exec python3 manage.py evtx_action_parity "$@"
+fi
+
+cd "$ROOT/backend"
+exec python3 -m processor.testbed.evtx_action_parity "$@"

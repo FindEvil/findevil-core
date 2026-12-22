@@ -1,0 +1,13 @@
+# SentinelOne threats and alerts map to OCSF Detection Finding
+
+SentinelOne Management Console **threats** (`GET /web/api/v2.1/threats`) and **alerts** (REST `GET /cloud-detection/alerts` when permitted, otherwise the read-only unified-alerts GraphQL query) are indexed into Elasticsearch as OCSF **Detection Finding** documents (`class_uid` 2004, `category_uid` 2, OCSF 1.7.0). We do not invent a custom class.
+
+Detection Finding is the fit because each vendor item is already a security finding: a titled detection with severity, status, analytic/rule identity, optional file/hash evidence, and a device. That matches `finding_info`, `severity_id`, `status_id`, `device`, `evidences`/`resources`, and `metadata.product` (`name` = SentinelOne). Fields with no OCSF home (agent id, mitigation labels, GraphQL-only keys) live under `unmapped.*`. Document `_id` values are stable hashes of `(case_name, sentinelone, kind, vendor_id)` so re-sync updates overwrite instead of duplicating. Each document carries the org `case_name` for `tenant_es.py` scoping and links to a System via `system_metadata.edr_system_id` when the agent is known, otherwise `unmapped.system_linked` is false.
+
+**Considered options:** app-only Postgres rows (Velociraptor-style); a custom EDR class; indexing into a separate non-findings index. Ryan decided Elasticsearch + OCSF conventions (issue #468 / Spec v3). Reusing the existing `findings` index keeps Detection Findings UI and tenant filters without a second search path.
+
+## Addendum: Activities (issue #469 / Spec v3 AC 17)
+
+SentinelOne Management Console **activities** (`GET /web/api/v2.1/activities` with a required `createdAt__gte` window, plus `GET /activities/types` for type-id → name) are indexed the same way: OCSF Detection Finding (`class_uid` 2004) into the existing `findings` alias, stable `_id` from `(case_name, sentinelone, activity, activityUuid|id)`, tenant `case_name`, and System link via `agentId` when known. Ryan confirmed at Gate 1 that Activities go to Elasticsearch (OCSF) like threats and alerts.
+
+Activities are audit/context rows (logins, agent events, role/token changes), not malware detections. We still use Detection Finding so they share the findings UI and tenant filter rather than inventing a second index or class. Titles use the cached activity-type name; vendor `primaryDescription` / `secondaryDescription` are not indexed or logged (they can contain usernames and IPs). Incremental sync stores `activities_high_water_mark` on `OrganizationSentinelOneIntegration` and always sends `createdAt__gte` on every Activities request.

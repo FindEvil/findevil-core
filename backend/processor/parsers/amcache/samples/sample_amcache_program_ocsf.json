@@ -1,0 +1,47 @@
+{
+  "class_uid": 5020,
+  "type_uid": 502002,
+  "activity_id": 2,
+  "category_uid": 5,
+  "severity_id": 1,
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Amcache Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "package": {
+    "name": "FileInsight - File analysis tool",
+    "version": "2.1",
+    "vendor_name": "McAfee Inc."
+  },
+  "device": {
+    "name": "WS-01",
+    "hostname": "WS-01",
+    "type_id": 0
+  },
+  "time": 1609459260000,
+  "@timestamp": "2021-01-01T00:01:00.000Z",
+  "unmapped": {
+    "entry_kind": "inventory_application",
+    "format": "inventory",
+    "key_path": "Root\\InventoryApplication\\0000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "key_last_write": "2021-01-01T00:01:00Z",
+    "program_id": "0000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "install_date": "2020-06-15T12:00:00Z",
+    "root_dir_path": "c:\\program files\\mcafee\\fileinsight",
+    "user_sid": "S-1-5-21-111-222-333-1001",
+    "hive_source": "primary",
+    "recovered_from_logs": false
+  },
+  "type": "amcache",
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "source_path": "/evidence/WS-01/Amcache.hve",
+  "hive_source": "primary",
+  "recovered_from_logs": false
+}

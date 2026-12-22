@@ -1,0 +1,10 @@
+{
+  "signal_id": "golden-staging-prefetch",
+  "rule_id": "c179a999-95a4-57a9-b822-d08d4138b5c1",
+  "time": 1700000100000,
+  "severity_id": 2,
+  "rule_level": "low",
+  "entities": {
+    "file_path": "C:/Users/Public/stage/tools.exe"
+  }
+}

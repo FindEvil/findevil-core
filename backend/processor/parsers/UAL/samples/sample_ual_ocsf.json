@@ -1,0 +1,44 @@
+{
+  "class_uid": 4005,
+  "type_uid": 400599,
+  "activity_id": 99,
+  "category_uid": 4,
+  "severity_id": 1,
+  "time": 1717243200000,
+  "start_time": 1717243200000,
+  "count": 1,
+  "actor": {
+    "user": {
+      "name": "contoso\\alice"
+    }
+  },
+  "src_endpoint": {
+    "ip": "203.0.113.10"
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "role_guid": "{11111111-2222-3333-4444-555555555555}",
+    "role_description": "Remote Desktop Services",
+    "insert_date": "2024-06-01 12:00:00.000000",
+    "last_access": "2024-06-01 12:00:00.000000",
+    "tenant_id": "{00000000-0000-0000-0000-000000000000}",
+    "source_file": "synthetic_ual.json"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil UAL Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-06-01T12:00:00.000Z",
+  "type": "ual",
+  "case_name": "contoso",
+  "system_name": "WS-01"
+}

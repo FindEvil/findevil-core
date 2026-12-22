@@ -1,0 +1,60 @@
+title: Baseline NTFS — ransom-note filename spray (USN Journal)
+id: e74f2ead-b775-5954-9223-a9b86126545c
+status: stable
+name: baseline-usn-ransom-note-row
+description: >
+  USN-side basename spray correlation for ransom-note-like files. HM-2b
+  baseline.family.ransomware_notes (pairs with MFT rule).
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: usnjrnl
+tags:
+  - signal_only
+  - attack.impact
+  - baseline.family.ransomware_notes
+detection:
+  selection:
+    class_uid: 1001
+  filter_vendor_paths:
+    file.path|contains:
+      - '/Program Files'
+      - '/program files'
+      - '/Windows/'
+      - '/windows/'
+      - '\Program Files'
+      - '\Windows\'
+  selection_name:
+    file.name|contains:
+      - HOW_TO_RECOVER
+      - HOW_TO_RESTORE
+      - HOW_TO_DECRYPT
+      - RECOVERY_INSTRUCTIONS
+      - FILES_ENCRYPTED
+      - restore-files
+      - restore_files
+      - recover_files
+      - decrypt.txt
+  filter_bare_readme:
+    file.name:
+      - README
+      - readme
+      - Readme
+      - README.TXT
+      - readme.txt
+  condition: selection and selection_name and not filter_vendor_paths and not filter_bare_readme
+level: high
+---
+title: Baseline USN — ransom-note spray correlation
+id: 40fb1970-b97a-5deb-990e-e036334ad58f
+correlation:
+  type: event_count
+  rules:
+    - baseline-usn-ransom-note-row
+  group-by:
+    - file.name
+    - system_name
+  timespan: 6h
+  condition:
+    gte: 3

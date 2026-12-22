@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Community Discussions
+    url: https://github.com/FindEvil/findevil-core/discussions
+    about: Ask questions, share tips, or discuss ideas before opening an issue.
+  - name: Private Security Vulnerability Report
+    url: mailto:support@findevil.com
+    about: Never open a public issue for security bugs. Use Private Vulnerability Reporting or email support@findevil.com.
+  - name: Find Evil Forensics (Hosted SaaS)
+    url: https://findevil.com
+    about: Multi-organization support, >3 teammates, SSO, and managed hosting.

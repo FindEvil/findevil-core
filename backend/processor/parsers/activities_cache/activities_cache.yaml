@@ -1,0 +1,7 @@
+name: Activities cache
+description: Windows Connected Devices Platform ActivitiesCache.db (Timeline / app engagement, content, clipboard)
+scan_type: REGEX
+pattern: (?i)^ActivitiesCache\.db$
+file_type: ACTIVITIES_CACHE
+parser: activities_cache2es
+parser_params: '{input_file} {output_file}'

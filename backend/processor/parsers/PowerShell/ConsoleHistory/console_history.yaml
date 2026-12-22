@@ -1,0 +1,33 @@
+name: Console History
+description: PowerShell Console History Files
+scan_type: REGEX
+pattern: (?i)ConsoleHost_history\.txt$
+file_type: POWERSHELL
+parser: console_history
+parser_params: '{input_file} {output_file}'
+
+# Additional metadata for UI
+artifact_type: console_history
+icon: Terminal
+color: text-blue-500
+
+fields:
+  - name: command
+    type: keyword
+    description: The PowerShell command executed
+    
+  - name: command_type
+    type: keyword
+    description: Type of command (SingleLineCommand)
+    
+  - name: matched_content
+    type: keyword
+    description: The matched command content
+    
+  - name: file_path
+    type: keyword
+    description: Path to the console history file
+    
+  - name: artifact_type
+    type: keyword
+    description: Type of artifact (console_history)

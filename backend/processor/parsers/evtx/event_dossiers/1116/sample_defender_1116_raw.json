@@ -1,0 +1,21 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Microsoft-Windows-Windows Defender/Operational",
+      "Computer": "HOST01",
+      "EventID": 1116,
+      "EventRecordID": 300,
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:45:00.000000Z"
+        }
+      }
+    },
+    "EventData": {
+      "Threat Name": "Trojan:Win32/Example.A",
+      "Path": "C:\\Users\\jdoe\\malware.exe",
+      "Category Name": "Trojan",
+      "Detection User": "EXAMPLE\\jdoe"
+    }
+  }
+}

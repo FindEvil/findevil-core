@@ -1,0 +1,30 @@
+packs:
+  - name: core
+    path: sigma/core
+    description: Curated EVTX detection rules (Sigma format)
+  - name: baseline-hunt
+    path: sigma/core/baseline
+    description: >-
+      HM-2b triage baseline hunts (Sigma → ES|QL). Tagged baseline.family.*;
+      not Classic autorun — consumed by investigation baseline hunt and optional
+      platform-pack sync.
+    source_repo: https://find-evil.app/pack/platform
+  - name: hayabusa-builtin
+    path: vendor/hayabusa-rules/sigma/builtin
+    description: >-
+      Yamato Security Hayabusa Sigma rules for built-in Windows channels
+      (Security, PowerShell, System, …). Prefer over abstract SigmaHQ for EVTX.
+    source_repo: https://github.com/Yamato-Security/hayabusa-rules
+    sync_exclude_dirs:
+      - unsupported
+      - deprecated
+      - placeholder
+  - name: hayabusa-sysmon
+    path: vendor/hayabusa-rules/sigma/sysmon
+    description: >-
+      Hayabusa Sysmon rules (only useful when Sysmon EVTX is ingested).
+    source_repo: https://github.com/Yamato-Security/hayabusa-rules
+    sync_exclude_dirs:
+      - unsupported
+      - deprecated
+      - placeholder

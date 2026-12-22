@@ -1,0 +1,124 @@
+# Find Evil Core — public .gitignore template (written into Core export trees).
+# The private upstream repo keeps its own .gitignore; export replaces it on staging.
+
+# Python
+*.py[cod]
+__pycache__/
+*.so
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Django / runtime
+*.log
+db.sqlite3
+db.sqlite3-journal
+celerybeat-schedule
+local_settings.py
+logs/
+backend/logs/
+/static/
+/media/
+media/
+backend/media/
+
+# Node / frontend
+node_modules/
+.npm/
+.yarn/
+.pnp.*
+.next/
+out/
+dist/
+build/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test / coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.pytest_cache/
+.tox/
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+
+# Docker / local compose overrides
+docker-compose.override.yml
+
+# Terraform local state (committed lock files stay tracked)
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/.terraform.tfstate.lock.info
+
+# Local caches (never commit derived parser / spike output)
+.cache/
+
+# Forensic evidence and disk images — never commit
+*.E01
+*.e01
+*.Ex01
+*.ex01
+*.L01
+*.l01
+*.AD1
+*.ad1
+*.aff4
+*.AFF4
+*.raw
+*.dd
+*.vmem
+*.mem
+*.vhd
+*.vhdx
+*.vmdk
+*.qcow2
+*.vdi
+*.img
+*.dmg
+*.wim
+*.dmp
+*.evtx
+*.mdb
+*.mft
+$MFT
+**/$MFT
+**/MFT
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.tgz
+*.bz2
+*.xz
+*.pcap
+*.pcapng
+*.pst
+*.ost
+*.edb
+
+# Synthetic / public fixtures stay trackable when explicitly committed under test paths.
+!tests/fixtures/**
+!backend/**/testdata/**
+!backend/**/samples/**
+!experiments/**/tests/fixtures/**
+!experiments/**/fuzz/corpus/**

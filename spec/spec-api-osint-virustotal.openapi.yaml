@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: Organization VirusTotal OSINT Integration API
+  version: 1.0.0
+  description: |
+    Org-scoped VirusTotal API key storage (Fernet-encrypted) for hash lookups.
+    Secrets are never returned on GET. Hash lookup only — no file upload in v1.
+servers:
+  - url: /
+paths:
+  /api/organizations/{organization_id}/integrations/virustotal/:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      operationId: getOrganizationVirusTotalIntegration
+      summary: Integration status (no secret)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VirusTotalIntegrationStatus"
+        "403":
+          description: Forbidden
+    put:
+      operationId: putOrganizationVirusTotalIntegration
+      summary: Save API key after live test
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VirusTotalIntegrationWrite"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VirusTotalIntegrationStatus"
+        "400":
+          description: Validation or live test failed
+    patch:
+      operationId: patchOrganizationVirusTotalIntegration
+      summary: Partial update (blank api_key keeps existing)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VirusTotalIntegrationWrite"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VirusTotalIntegrationStatus"
+        "400":
+          description: Validation or live test failed
+    delete:
+      operationId: deleteOrganizationVirusTotalIntegration
+      summary: Remove stored integration
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Forbidden
+  /api/organizations/{organization_id}/integrations/virustotal/test/:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      operationId: testOrganizationVirusTotalCredentials
+      summary: Probe VirusTotal with request body or saved key (no persist)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VirusTotalIntegrationWrite"
+      responses:
+        "200":
+          description: Credentials OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  detail:
+                    type: string
+        "400":
+          description: Probe failed
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      schema:
+        type: integer
+  schemas:
+    VirusTotalIntegrationWrite:
+      type: object
+      properties:
+        api_key:
+          type: string
+          maxLength: 4096
+          description: VirusTotal API key; omit or blank on PATCH to keep existing
+        api_base_url:
+          type: string
+          maxLength: 512
+          description: Default https://www.virustotal.com/api/v3
+    VirusTotalIntegrationStatus:
+      type: object
+      required:
+        - configured
+      properties:
+        configured:
+          type: boolean
+        api_base_url:
+          type: string
+        api_key_masked:
+          type: string
+          description: Last 4 chars only when configured
+        connected_at:
+          type: string
+          format: date-time
+          nullable: true
+        verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_error:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+---
+# Acceptance criteria
+# AC-VT-001: GET never returns raw api_key
+# AC-VT-002: PUT encrypts key with integration_crypto; live users/me (or equivalent) must succeed
+# AC-VT-003: Missing integration → agent lookup_virustotal_hash returns virustotal_not_configured
+# AC-VT-004: Org isolation — other org keys cannot be used
+# AC-VT-005: Hash lookup only (no file upload) in v1

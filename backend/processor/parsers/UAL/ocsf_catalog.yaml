@@ -1,0 +1,217 @@
+artifact_type: ual
+title: User Access Logging (UAL)
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Dual-class emitter. Access rows map to network role classes (4001–4008; RDP=4005)
+  with activity_id 99 Other; two records may be emitted per access (insert_date and
+  last_access). DNS and System Identity rows map to Device Inventory Info (5001).
+classes:
+  - class_uid: 4005
+    name: RDP Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/rdp_activity
+    description: Remote Desktop Services access rows
+  - class_uid: 4006
+    name: SMB Activity
+    category_uid: 4
+    description: SMB role access rows
+  - class_uid: 4002
+    name: HTTP Activity
+    category_uid: 4
+    description: HTTP role access rows
+  - class_uid: 4008
+    name: FTP Activity
+    category_uid: 4
+    description: FTP role access rows
+  - class_uid: 4004
+    name: DHCP Activity
+    category_uid: 4
+    description: DHCP role access rows
+  - class_uid: 4001
+    name: Network Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/network_activity
+    description: Fallback network role access rows
+  - class_uid: 5001
+    name: Device Inventory Info
+    category_uid: 5
+    schema_url: https://schema.ocsf.io/1.7.0/classes/device_inventory_info
+    description: DNS table and System Identity inventory rows
+activity_mappings:
+  - source: UAL access row (insert_date / last_access)
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+  - source: DNS / System Identity inventory
+    activity_id: 1
+    meaning: Log
+    applies_to_class_uids: [5001]
+objects:
+  - name: actor
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+    fields:
+      - path: user.name
+        type: string
+        description: Authenticated user from UAL
+        required: true
+  - name: src_endpoint
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+    fields:
+      - path: ip
+        type: string
+        description: Source IP
+        required: true
+      - path: hostname
+        type: string
+        description: Optional source hostname
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Device name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+      - path: ip
+        type: string
+        description: Device IP (DNS inventory rows)
+        required: false
+        applies_to_class_uids: [5001]
+unmapped:
+  - path: role_guid
+    type: string
+    description: UAL role GUID
+    required: false
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+  - path: role_description
+    type: string
+    description: UAL role description
+    required: false
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+  - path: insert_date
+    type: string
+    description: First seen insert date
+    required: false
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+  - path: last_access
+    type: string
+    description: Last access timestamp
+    required: false
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+  - path: tenant_id
+    type: string
+    description: Tenant GUID
+    required: false
+    applies_to_class_uids: [4001, 4002, 4004, 4005, 4006, 4008]
+  - path: mac_address
+    type: string
+    description: Optional MAC address
+    required: false
+  - path: source_file
+    type: string
+    description: Source .mdb filename
+    required: true
+  - path: ual_dns_table
+    type: boolean
+    description: True for DNS inventory rows
+    required: false
+    applies_to_class_uids: [5001]
+  - path: last_seen
+    type: string
+    description: DNS last seen
+    required: false
+    applies_to_class_uids: [5001]
+  - path: build_number
+    type: string
+    description: OS build number
+    required: false
+    applies_to_class_uids: [5001]
+  - path: platform_id
+    type: string
+    description: Platform id
+    required: false
+    applies_to_class_uids: [5001]
+  - path: suite_mask
+    type: string
+    description: Suite mask
+    required: false
+    applies_to_class_uids: [5001]
+  - path: timezone_raw
+    type: string
+    description: Raw timezone value
+    required: false
+    applies_to_class_uids: [5001]
+  - path: timezone
+    type: string
+    description: Human timezone label
+    required: false
+    applies_to_class_uids: [5001]
+  - path: manufacturer
+    type: string
+    description: Hardware manufacturer
+    required: false
+    applies_to_class_uids: [5001]
+  - path: model
+    type: string
+    description: Hardware model
+    required: false
+    applies_to_class_uids: [5001]
+  - path: identity_guid
+    type: string
+    description: System identity GUID
+    required: false
+    applies_to_class_uids: [5001]
+  - path: machine_id
+    type: string
+    description: Machine id
+    required: false
+    applies_to_class_uids: [5001]
+  - path: hostname
+    type: string
+    description: Hostname from System Identity
+    required: false
+    applies_to_class_uids: [5001]
+  - path: domain
+    type: string
+    description: Domain name
+    required: false
+    applies_to_class_uids: [5001]
+  - path: product_key_snippet
+    type: string
+    description: Product key snippet
+    required: false
+    applies_to_class_uids: [5001]
+  - path: counter_or_flags
+    type: string
+    description: Counter or flags field
+    required: false
+    applies_to_class_uids: [5001]
+  - path: snapshot_timestamp
+    type: string
+    description: Snapshot timestamp
+    required: false
+    applies_to_class_uids: [5001]
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal ual
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_ual_ocsf.json
+  - samples/sample_ual_device_inventory_ocsf.json

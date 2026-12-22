@@ -1,0 +1,218 @@
+openapi: 3.0.3
+info:
+  title: Detection library API
+  version: 1.0.0
+  description: |
+    Catalog of Detections (YARA, Sigma, Suricata rules). The list is metadata-only
+    so the Detection library stays interactive with large catalogs. Rule bodies are
+    loaded on open via the detail endpoint.
+
+    ADR: [docs/adr/0006-detection-library-list-metadata.md](../docs/adr/0006-detection-library-list-metadata.md)
+
+    **Authentication:** JWT or session (`IsAuthenticated`). Catalog is shared across
+    Organizations; it is not tenant-scoped evidence.
+
+    Import/clone/upload routes are unchanged and out of this contract.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: DetectionLibrary
+    description: Shared Detection catalog list and detail
+
+paths:
+  /detections/:
+    get:
+      tags: [DetectionLibrary]
+      summary: List Detection catalog summaries
+      description: |
+        Returns every Detection as a metadata row. MUST NOT include `content` or
+        `rule_id` (those require loading or parsing the rule body). Implementations
+        SHOULD NOT select the `content` column for this query.
+      operationId: listDetections
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      responses:
+        "200":
+          description: Catalog summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionListResponse"
+              examples:
+                ok:
+                  value:
+                    detections:
+                      - id: 42
+                        name: proc_creation_suspicious_powershell
+                        type: sigma
+                        description: Imported from SigmaHQ/sigma (windows)
+                        created_at: "2026-01-15T12:00:00"
+                        updated_at: "2026-01-15T12:00:00"
+                        source_repo: "https://github.com/SigmaHQ/sigma"
+                        source_path: "windows/process_creation/proc_creation_suspicious_powershell.yml"
+                        category: windows
+                        is_enabled: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /detections/{detection_id}/:
+    get:
+      tags: [DetectionLibrary]
+      summary: Get one Detection including the rule body
+      description: |
+        Returns the full Detection for the rule browser. Includes `content` and
+        `rule_id`. Used when an analyst opens a catalog row.
+      operationId: getDetection
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DetectionId"
+      responses:
+        "200":
+          description: Detection with rule body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionDetailResponse"
+              examples:
+                ok:
+                  value:
+                    detection:
+                      id: 42
+                      name: proc_creation_suspicious_powershell
+                      type: sigma
+                      description: Imported from SigmaHQ/sigma (windows)
+                      content: "title: Suspicious PowerShell\nid: 11111111-2222-3333-4444-555555555555\n"
+                      created_at: "2026-01-15T12:00:00"
+                      updated_at: "2026-01-15T12:00:00"
+                      source_repo: "https://github.com/SigmaHQ/sigma"
+                      source_path: "windows/process_creation/proc_creation_suspicious_powershell.yml"
+                      category: windows
+                      is_enabled: true
+                      rule_id: "11111111-2222-3333-4444-555555555555"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token (Authorization Bearer)
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: Django session authentication
+
+  parameters:
+    DetectionId:
+      name: detection_id
+      in: path
+      required: true
+      description: Detection primary key
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    NotFound:
+      description: Detection does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+          example:
+            error: Not found
+
+  schemas:
+    ErrorMessage:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+
+    DetectionType:
+      type: string
+      enum: [yara, sigma, suricata]
+
+    DetectionSummary:
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - description
+        - created_at
+        - is_enabled
+      description: |
+        Catalog list row. MUST NOT include `content` or `rule_id`.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/DetectionType"
+        description:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        source_repo:
+          type: string
+          nullable: true
+        source_path:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        is_enabled:
+          type: boolean
+
+    Detection:
+      allOf:
+        - $ref: "#/components/schemas/DetectionSummary"
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: string
+              description: Full rule body (YAML, YARA, or Suricata)
+            rule_id:
+              type: string
+              description: Stable Sigma YAML id, or the Detection primary key
+
+    DetectionListResponse:
+      type: object
+      required: [detections]
+      properties:
+        detections:
+          type: array
+          items:
+            $ref: "#/components/schemas/DetectionSummary"
+
+    DetectionDetailResponse:
+      type: object
+      required: [detection]
+      properties:
+        detection:
+          $ref: "#/components/schemas/Detection"

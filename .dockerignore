@@ -1,0 +1,24 @@
+.git
+.gitignore
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/node_modules
+**/venv
+**/.venv
+**/.env
+!.env.example
+**/dist
+**/build
+**/.next
+**/coverage
+**/*.md
+!README.md
+.DS_Store
+backend/media
+backend/db.sqlite3
+**/shellbags/.venv
+**/shellbags/.venv/**
+# Vendored Rust EVTX: skip build artifacts / nested git if re-copied from upstream
+backend/processor/parsers/evtx/evtx/target/
+backend/processor/parsers/evtx/evtx/.git/

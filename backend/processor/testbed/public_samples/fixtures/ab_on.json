@@ -1,0 +1,292 @@
+{
+  "schema_version": "1.4.0",
+  "sink": "dry",
+  "files": [
+    {
+      "parser": "mft",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1010,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1011,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1009,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1010,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1012,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "registry",
+      "cores": 1,
+      "size_bytes": 200,
+      "status": "COMPLETED",
+      "wall_time_ms": 1005,
+      "stages": {
+        "model": "in_process",
+        "wall_ms": 1500.0,
+        "dump_ms": null,
+        "map_ms": 1400.0,
+        "bulk_ms": 50.0,
+        "other_ms": 50.0,
+        "child_cpu_ms": 0.0
+      }
+    },
+    {
+      "parser": "registry",
+      "cores": 1,
+      "size_bytes": 200,
+      "status": "COMPLETED",
+      "wall_time_ms": 1006,
+      "stages": {
+        "model": "in_process",
+        "wall_ms": 1500.0,
+        "dump_ms": null,
+        "map_ms": 1400.0,
+        "bulk_ms": 50.0,
+        "other_ms": 50.0,
+        "child_cpu_ms": 0.0
+      }
+    },
+    {
+      "parser": "registry",
+      "cores": 1,
+      "size_bytes": 200,
+      "status": "COMPLETED",
+      "wall_time_ms": 1004,
+      "stages": {
+        "model": "in_process",
+        "wall_ms": 1500.0,
+        "dump_ms": null,
+        "map_ms": 1400.0,
+        "bulk_ms": 50.0,
+        "other_ms": 50.0,
+        "child_cpu_ms": 0.0
+      }
+    },
+    {
+      "parser": "registry",
+      "cores": 1,
+      "size_bytes": 200,
+      "status": "COMPLETED",
+      "wall_time_ms": 1005,
+      "stages": {
+        "model": "in_process",
+        "wall_ms": 1500.0,
+        "dump_ms": null,
+        "map_ms": 1400.0,
+        "bulk_ms": 50.0,
+        "other_ms": 50.0,
+        "child_cpu_ms": 0.0
+      }
+    },
+    {
+      "parser": "registry",
+      "cores": 1,
+      "size_bytes": 200,
+      "status": "COMPLETED",
+      "wall_time_ms": 1007,
+      "stages": {
+        "model": "in_process",
+        "wall_ms": 1500.0,
+        "dump_ms": null,
+        "map_ms": 1400.0,
+        "bulk_ms": 50.0,
+        "other_ms": 50.0,
+        "child_cpu_ms": 0.0
+      }
+    },
+    {
+      "parser": "mft-csv",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1414.0,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft-csv",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1415.3999999999999,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft-csv",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1412.6,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft-csv",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1414.0,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    },
+    {
+      "parser": "mft-csv",
+      "cores": 1,
+      "size_bytes": 100,
+      "status": "COMPLETED",
+      "wall_time_ms": 1416.8,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0
+      }
+    }
+  ],
+  "summaries": [
+    {
+      "detected_type": "mft",
+      "parser": "mft",
+      "cores": 1,
+      "stages": {
+        "model": "stream_child",
+        "wall_ms": 2000.0,
+        "dump_ms": 400.0,
+        "map_ms": 1200.0,
+        "bulk_ms": 10.0,
+        "other_ms": 100.0,
+        "child_cpu_ms": 10.0,
+        "dump_pct": 20.0,
+        "map_pct": 60.0,
+        "bulk_pct": 0.5,
+        "other_pct": 5.0,
+        "files": 1,
+        "small_sample": false
+      }
+    },
+    {
+      "detected_type": "registry_hive",
+      "parser": "registry",
+      "cores": 1,
+      "stages": {
+        "model": "in_process",
+        "wall_ms": 1500.0,
+        "dump_ms": null,
+        "map_ms": 1400.0,
+        "bulk_ms": 50.0,
+        "other_ms": 50.0,
+        "child_cpu_ms": 0.0,
+        "dump_pct": null,
+        "map_pct": 93.3,
+        "bulk_pct": 3.3,
+        "other_pct": 3.3,
+        "files": 1,
+        "small_sample": false
+      }
+    }
+  ],
+  "core_counts": [
+    1
+  ],
+  "corpus_file_count": 2
+}

@@ -1,0 +1,17 @@
+id: synthetic-clean-control
+version: "1.0.0"
+description: >
+  Clean-control SYNTHETIC scenario with no infection. Any artifact_path findings
+  count as false alarms for precision / defensible scoring checks.
+clean_control: true
+public: true
+evidence:
+  path: evidence
+  notes: Empty placeholder — no infection artifacts.
+known_evidence_ids:
+  - doc-benign-boot-1
+ground_truth:
+  artifacts: []
+scoring:
+  timestamp_tolerance_seconds: 300
+  speed_cost_normalization: relative_best

@@ -1,0 +1,46 @@
+{
+  "class_uid": 1001,
+  "type_uid": 100104,
+  "activity_id": 4,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1673996325097,
+  "file": {
+    "name": "example.exe",
+    "path": "example.exe",
+    "type_id": 1,
+    "size": 52446219,
+    "created_time": 1673996325097,
+    "modified_time": 1673996325097,
+    "accessed_time": 1673996325097
+  },
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "unmapped": {
+    "lsn": 102309322447,
+    "redo_operation": "DeleteIndexEntryAllocation",
+    "undo_operation": "AddIndexEntryAllocation",
+    "target_attribute": "$I30",
+    "mftEntryNumber": 114608,
+    "mftSeqNumber": 26,
+    "reference_number": "114608-26",
+    "pMftEntryNumber": 97684,
+    "parent_reference_number": "97684",
+    "source": "logfile"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil LogFile Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "type": "logfile",
+  "case_name": "demo_case",
+  "system_name": "WS-01",
+  "reference_number": "114608-26",
+  "@timestamp": "2023-01-17T22:58:45.097Z"
+}

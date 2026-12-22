@@ -1,0 +1,146 @@
+artifact_type: usnjrnl
+title: USN Journal
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Reason flags map to a single activity_id using highest-priority match.
+  At parse time file.path equals file.name (basename). Post-parse MFT join
+  enrichment may set file.path to parent_path/name with unmapped.path_status
+  resolved; paths are as of MFT collection. Sequence mismatch → stale with
+  path_note "path may be stale" and no guessed path in file.path.
+classes:
+  - class_uid: 1001
+    name: File System Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/file_activity
+activity_mappings:
+  - source: FILE_CREATE
+    activity_id: 1
+    meaning: Create
+  - source: DATA_OVERWRITE / DATA_EXTEND / DATA_TRUNCATION
+    activity_id: 3
+    meaning: Update
+  - source: FILE_DELETE
+    activity_id: 4
+    meaning: Delete
+  - source: RENAME_OLD_NAME / RENAME_NEW_NAME
+    activity_id: 5
+    meaning: Rename
+  - source: BASIC_INFO_CHANGE
+    activity_id: 6
+    meaning: Set Attributes
+  - source: SECURITY_CHANGE
+    activity_id: 7
+    meaning: Set Security
+  - source: ENCRYPTION_CHANGE
+    activity_id: 10
+    meaning: Encrypt/Decrypt
+  - source: CLOSE / other
+    activity_id: 99
+    meaning: Other
+objects:
+  - name: file
+    fields:
+      - path: name
+        type: string
+        description: File name from USN record
+        required: true
+      - path: path
+        type: string
+        description: >
+          Basename at parse; after MFT enrichment may be full path when
+          path_status is resolved (path as of MFT collection)
+        required: true
+      - path: type_id
+        type: integer
+        description: File type id
+        required: true
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Device name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+unmapped:
+  - path: reason
+    type: string
+    description: USN reason flag name(s)
+    required: true
+  - path: fileAttributes
+    type: string
+    description: File attributes string
+    required: false
+  - path: usn
+    type: integer
+    description: USN value
+    required: false
+  - path: fileReferenceNumber
+    type: integer
+    description: File reference number
+    required: false
+  - path: parentFileReferenceNumber
+    type: integer
+    description: Parent file reference number
+    required: false
+  - path: mftEntryNumber
+    type: integer
+    description: MFT entry number
+    required: false
+  - path: mftSeqNumber
+    type: integer
+    description: MFT sequence number
+    required: false
+  - path: pMftEntryNumber
+    type: integer
+    description: Parent MFT entry number
+    required: false
+  - path: pMftSeqNumber
+    type: integer
+    description: Parent MFT sequence number
+    required: false
+  - path: reference_number
+    type: string
+    description: EntryId-Sequence style reference
+    required: true
+  - path: sourceInfo
+    type: string
+    description: Source info flags
+    required: false
+  - path: securityId
+    type: integer
+    description: Security identifier value
+    required: false
+  - path: path_status
+    type: string
+    description: >
+      MFT join status — resolved, stale, parent_not_found, or no_mft
+      (set by path enrichment; absent on parse-only docs)
+    required: false
+  - path: path_note
+    type: string
+    description: >
+      Human note when path_status is stale ("path may be stale"); empty otherwise
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal usnjrnl
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_usnjrnl_ocsf.json

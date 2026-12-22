@@ -1,0 +1,57 @@
+name: Registry
+description: Windows Registry Hives
+scan_type: REGEX
+pattern: ^(?i:SAM|SOFTWARE|SYSTEM|SECURITY|DEFAULT|ntuser\.dat|usrclass\.dat|Amcache\.hve)(\.OLD)?$
+file_type: REGISTRY
+parser: registry
+parser_params: '{input_file} {output_file}'
+
+# Additional metadata for UI
+artifact_type: registry
+icon: Database
+color: text-blue-500
+
+fields:
+  - name: hive_type
+    type: keyword
+    description: Type of registry hive (SAM, SOFTWARE, NTUSER, etc.)
+    
+  - name: key_path
+    type: keyword
+    description: Full path to registry key
+    
+  - name: value_name
+    type: keyword
+    description: Name of registry value
+    
+  - name: value_type
+    type: keyword
+    description: Data type of registry value
+    
+  - name: value_data
+    type: keyword
+    description: Value data
+    
+  - name: last_modified
+    type: date
+    description: Last write time of the key
+    
+  - name: is_deleted
+    type: boolean
+    description: Whether the key or value is deleted
+
+  - name: hive_source
+    type: keyword
+    description: primary, regback, old, or supplemental variants
+
+  - name: recovered_from_logs
+    type: boolean
+    description: Transaction logs were replayed via recover_auto
+
+  - name: truncated_scan
+    type: boolean
+    description: Linear truncated cell scan was used
+
+  - name: source_path
+    type: keyword
+    description: Hive path relative to raw job folder

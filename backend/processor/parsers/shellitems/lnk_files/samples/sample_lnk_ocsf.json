@@ -1,0 +1,139 @@
+{
+  "class_uid": 1001,
+  "type_uid": 100114,
+  "activity_id": 14,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1704192686000,
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "file": {
+    "name": "budget.xlsx",
+    "path": "C:/Users/alice/Documents/budget.xlsx",
+    "type_id": 1,
+    "size": 24576,
+    "ext": "xlsx",
+    "created_time": 1704100000000,
+    "modified_time": 1704192000000,
+    "accessed_time": 1704192686000
+  },
+  "actor": {
+    "user": {
+      "name": "alice"
+    }
+  },
+  "unmapped": {
+    "link_flags_raw": 524443,
+    "link_flags": {
+      "has_id_list": true,
+      "has_link_info": true,
+      "has_name": false,
+      "has_relative_path": true,
+      "has_working_dir": true,
+      "has_arguments": false,
+      "has_icon_location": false,
+      "is_unicode": true
+    },
+    "working_directory": "C:\\Users\\alice\\Documents",
+    "relative_path": "..\\Documents\\budget.xlsx",
+    "local_base_path": "C:\\Users\\alice\\Documents\\budget.xlsx",
+    "volume_serial": "0x1234ABCD",
+    "volume_label": "OS",
+    "drive_type": 3,
+    "shell_type": "File",
+    "navigation_path": "My Computer\\C:\\Users\\alice\\Documents\\budget.xlsx",
+    "has_extension_blocks": true,
+    "mft_entry": 12345,
+    "mft_sequence": 2,
+    "mft_reference": "12345-2",
+    "shell_item_segments": [
+      {
+        "index": 0,
+        "shell_type": "Root folder: GUID",
+        "name": "My Computer"
+      },
+      {
+        "index": 1,
+        "shell_type": "Drive letter",
+        "name": "C:\\"
+      },
+      {
+        "index": 2,
+        "shell_type": "Directory",
+        "name": "Users",
+        "mft_entry": 1001,
+        "mft_sequence": 1,
+        "mft_reference": "1001-1",
+        "has_extension_blocks": true,
+        "created_time": 1609459200000,
+        "modified_time": 1640995200000,
+        "accessed_time": 1704100000000
+      },
+      {
+        "index": 3,
+        "shell_type": "Directory",
+        "name": "alice",
+        "mft_entry": 2200,
+        "mft_sequence": 3,
+        "mft_reference": "2200-3",
+        "has_extension_blocks": true,
+        "created_time": 1612137600000,
+        "modified_time": 1672531200000,
+        "accessed_time": 1704100000000
+      },
+      {
+        "index": 4,
+        "shell_type": "Directory",
+        "name": "Documents",
+        "mft_entry": 3400,
+        "mft_sequence": 1,
+        "mft_reference": "3400-1",
+        "has_extension_blocks": true,
+        "created_time": 1614556800000,
+        "modified_time": 1704192000000,
+        "accessed_time": 1704192686000
+      },
+      {
+        "index": 5,
+        "shell_type": "File",
+        "name": "budget.xlsx",
+        "mft_entry": 12345,
+        "mft_sequence": 2,
+        "mft_reference": "12345-2",
+        "has_extension_blocks": true,
+        "created_time": 1704100000000,
+        "modified_time": 1704192000000,
+        "accessed_time": 1704192686000
+      }
+    ],
+    "shell_item_created_time": 1704100000000,
+    "shell_item_modified_time": 1704192000000,
+    "shell_item_accessed_time": 1704192686000,
+    "source_path": "C:/Users/alice/AppData/Roaming/Microsoft/Windows/Recent/budget.lnk",
+    "source_mft_entry": 55667,
+    "source_mft_sequence": 1,
+    "source_mft_reference": "55667-1",
+    "tracker_machine_id": "ws-01",
+    "tracker_droid_volume_id": "00000000-0000-0000-0000-000000000001",
+    "tracker_droid_file_id": "00000000-0000-0000-0000-000000000002",
+    "miscellaneous": "NTFS file system",
+    "timestamp_source": "header_access",
+    "content_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil LNK Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-01-02T10:51:26.000Z",
+  "type": "lnk",
+  "case_name": "demo_case",
+  "system_name": "WS-01"
+}

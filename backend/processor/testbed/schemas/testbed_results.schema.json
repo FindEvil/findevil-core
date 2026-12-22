@@ -1,0 +1,1063 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-testbed-results.schema.json",
+  "title": "Parser testbed results",
+  "description": "Content-free mass-parse results for the local parser testbed (#320). Identifies files only by salted hash. Must never contain paths, file names, evidence strings, parsed values, or tracebacks. Schema 1.4.0 adds optional per-stage timings (dump/map/bulk) (#361) and optional EVTX stage detail (dump/loads/map/blob/bulk plus Python CPU share) when TESTBED_EVTX_STAGES=1 (#556).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "hash_algorithm",
+    "speed_regression_threshold",
+    "machine_cores",
+    "core_counts",
+    "timing_repeats",
+    "warmup",
+    "sink",
+    "skipped",
+    "corpus_file_count",
+    "files",
+    "summaries",
+    "speedups",
+    "clusters"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.4.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "git_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "hash_algorithm": {
+      "type": "string",
+      "const": "hmac-sha256"
+    },
+    "speed_regression_threshold": {
+      "type": "number",
+      "exclusiveMinimum": 1.0,
+      "description": "Factor over previous p50 wall time that counts as a speed regression (1.20 = 20% slower)."
+    },
+    "machine_cores": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Logical CPUs on the host/container used to resolve 'all'."
+    },
+    "core_counts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Core counts measured in this run (e.g. [1, 4] or [1, 8])."
+    },
+    "timing_repeats": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Timed repeats per file/core; wall_time_ms is the median."
+    },
+    "warmup": {
+      "type": "boolean",
+      "description": "Whether an unmeasured warm-up parse ran before timed repeats."
+    },
+    "sink": {
+      "type": "string",
+      "enum": [
+        "dry",
+        "es-local"
+      ],
+      "description": "Indexing sink used for this run."
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/skipped_row"
+      },
+      "description": "Core counts explicitly skipped (e.g. single-core-only parsers at N>1)."
+    },
+    "corpus_file_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file_result"
+      }
+    },
+    "summaries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/summary_row"
+      }
+    },
+    "speedups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/speedup_row"
+      },
+      "description": "Per-parser speedup at N cores vs 1-core p50 (multi-core parsers only)."
+    },
+    "clusters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/failure_cluster"
+      }
+    },
+    "diff": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/run_diff"
+        }
+      ]
+    },
+    "baseline_source": {
+      "$ref": "#/$defs/baseline_source",
+      "description": "Optional source run for a pinned baseline (#477). Absent on older pins."
+    }
+  },
+  "$defs": {
+    "baseline_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_folder",
+        "generated_at",
+        "git_sha"
+      ],
+      "properties": {
+        "run_folder": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative run folder under the results root (e.g. runs/<stamp>_<sink>_<sha>)."
+        },
+        "generated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "git_sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{7,40}$"
+        }
+      }
+    },
+    "parse_status": {
+      "type": "string",
+      "enum": [
+        "COMPLETED",
+        "PARTIAL",
+        "FAILED",
+        "UNSUPPORTED"
+      ]
+    },
+    "error_class": {
+      "type": "string",
+      "enum": [
+        "",
+        "parse",
+        "unsupported",
+        "timeout",
+        "io",
+        "transient",
+        "unknown"
+      ]
+    },
+    "parallel_mode": {
+      "type": "string",
+      "enum": [
+        "multi",
+        "single_core_only"
+      ]
+    },
+    "safe_note": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[A-Za-z0-9 _./:=()+\\[\\]%<>'-]+$",
+      "description": "Structural note only: no paths, quotes, backslashes, or free-form evidence text."
+    },
+    "file_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_id",
+        "size_bytes",
+        "detected_type",
+        "parser",
+        "routing_method",
+        "status",
+        "wall_time_ms",
+        "peak_rss_bytes",
+        "records_out",
+        "failed_records",
+        "error_class",
+        "failure_byte_offset",
+        "structural_notes",
+        "cores",
+        "parallel_mode",
+        "timing_repeats",
+        "process_exit_code",
+        "failure_detail",
+        "sanitized_stderr_tail"
+      ],
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "HMAC-SHA256 of file bytes with the local salt."
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detected_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "parser": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "routing_method": {
+          "type": "string",
+          "enum": [
+            "signature",
+            "name",
+            "extension",
+            "none"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/parse_status"
+        },
+        "wall_time_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "peak_rss_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "records_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error_class": {
+          "$ref": "#/$defs/error_class"
+        },
+        "failure_byte_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "structural_notes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/safe_note"
+          }
+        },
+        "cores": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "CPU/thread cap used for this measurement."
+        },
+        "parallel_mode": {
+          "$ref": "#/$defs/parallel_mode"
+        },
+        "timing_repeats": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of timed repeats that produced the median wall_time_ms."
+        },
+        "process_exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Subprocess exit code when a dump binary failed; null otherwise."
+        },
+        "failure_detail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Sanitized one-line failure reason (paths/filenames redacted)."
+        },
+        "sanitized_stderr_tail": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Sanitized dump stderr tail (paths/filenames redacted)."
+        },
+        "fe_skipped_empty": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "FE fe-mft skipped_empty counter (all-zero slots)."
+        },
+        "fe_bad_signature": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "FE fe-mft bad_signature counter (not FILE/BAAD)."
+        },
+        "fe_fixup_mismatches": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "FE fe-mft fixup_mismatches counter (kept records with broken fix-ups)."
+        },
+        "legacy_stderr_error_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Count of non-empty legacy stderr lines (content never stored)."
+        },
+        "stages": {
+          "description": "Optional per-stage timings (dump/map/bulk). Null or omitted when unavailable (A4).",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/file_stages"
+            }
+          ]
+        },
+        "evtx_stages": {
+          "description": "Optional EVTX stage detail recorded only when TESTBED_EVTX_STAGES=1 (#556). Null or omitted otherwise.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/file_evtx_stages"
+            }
+          ]
+        }
+      }
+    },
+    "summary_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detected_type",
+        "parser",
+        "cores",
+        "parallel_mode",
+        "file_count",
+        "completed",
+        "partial",
+        "failed",
+        "unsupported",
+        "throughput_mib_s",
+        "p50_wall_time_ms",
+        "p95_wall_time_ms",
+        "peak_rss_bytes",
+        "records_out",
+        "top_error_classes"
+      ],
+      "properties": {
+        "detected_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "parser": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "parallel_mode": {
+          "$ref": "#/$defs/parallel_mode"
+        },
+        "speedup_vs_1_core": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "1-core p50 / this-core p50 when parallel_mode=multi and cores>1."
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "partial": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unsupported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "throughput_mib_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "p50_wall_time_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "p95_wall_time_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "peak_rss_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "records_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "top_error_classes": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "error_class",
+              "count"
+            ],
+            "properties": {
+              "error_class": {
+                "$ref": "#/$defs/error_class"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "fe_skipped_empty": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "FE fe-mft skipped_empty counter (all-zero slots)."
+        },
+        "fe_bad_signature": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "FE fe-mft bad_signature counter (not FILE/BAAD)."
+        },
+        "fe_fixup_mismatches": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "FE fe-mft fixup_mismatches counter (kept records with broken fix-ups)."
+        },
+        "legacy_stderr_error_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Count of non-empty legacy stderr lines (content never stored)."
+        },
+        "stages": {
+          "description": "Aggregated stage timings for COMPLETED/PARTIAL rows with stages; null when none (A3/A4).",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/summary_stages"
+            }
+          ]
+        },
+        "evtx_stages": {
+          "description": "Aggregated EVTX stage detail for COMPLETED/PARTIAL rows; null when the opt-in timers were not recorded (#556).",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/summary_evtx_stages"
+            }
+          ]
+        }
+      }
+    },
+    "speedup_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detected_type",
+        "parser",
+        "cores",
+        "speedup_vs_1_core",
+        "parallel_mode"
+      ],
+      "properties": {
+        "detected_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "parser": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "cores": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "speedup_vs_1_core": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "parallel_mode": {
+          "type": "string",
+          "const": "multi"
+        }
+      }
+    },
+    "failure_cluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cluster_id",
+        "parser",
+        "error_class",
+        "structural_signature",
+        "description",
+        "file_count",
+        "sample_file_ids"
+      ],
+      "properties": {
+        "cluster_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "parser": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "error_class": {
+          "$ref": "#/$defs/error_class"
+        },
+        "structural_signature": {
+          "$ref": "#/$defs/safe_note"
+        },
+        "description": {
+          "$ref": "#/$defs/safe_note"
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_file_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "process_exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "failure_detail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sanitized_stderr_tail": {
+          "type": "string",
+          "maxLength": 240
+        }
+      }
+    },
+    "run_diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "previous_generated_at",
+        "parsers"
+      ],
+      "properties": {
+        "previous_generated_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parsers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parser",
+              "detected_type",
+              "cores",
+              "status_delta",
+              "p50_ratio",
+              "speed_regression",
+              "verdict"
+            ],
+            "properties": {
+              "parser": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z0-9_-]+$"
+              },
+              "detected_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z0-9_]+$"
+              },
+              "cores": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status_delta": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "completed",
+                  "partial",
+                  "failed",
+                  "unsupported"
+                ],
+                "properties": {
+                  "completed": {
+                    "type": "integer"
+                  },
+                  "partial": {
+                    "type": "integer"
+                  },
+                  "failed": {
+                    "type": "integer"
+                  },
+                  "unsupported": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "p50_ratio": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "speed_regression": {
+                "type": "boolean"
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "better",
+                  "worse",
+                  "same",
+                  "new",
+                  "missing"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "skipped_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detected_type",
+        "parser",
+        "cores",
+        "parallel_mode",
+        "reason",
+        "label"
+      ],
+      "properties": {
+        "detected_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "parser": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "parallel_mode": {
+          "$ref": "#/$defs/parallel_mode"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "single_core_only"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        }
+      }
+    },
+    "stage_model": {
+      "type": "string",
+      "enum": [
+        "stream_child",
+        "stream_child_ocsf",
+        "child_file",
+        "in_process"
+      ],
+      "description": "How dump_ms is measured for this parser."
+    },
+    "file_stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "wall_ms",
+        "dump_ms",
+        "map_ms",
+        "bulk_ms",
+        "other_ms",
+        "child_cpu_ms"
+      ],
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/stage_model"
+        },
+        "wall_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dump_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Null for in_process parsers (no separable dump wait)."
+        },
+        "map_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bulk_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "other_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "child_cpu_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "RUSAGE_CHILDREN user+sys delta around the parse (ms)."
+        }
+      }
+    },
+    "summary_stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "files",
+        "wall_ms",
+        "dump_ms",
+        "map_ms",
+        "bulk_ms",
+        "other_ms",
+        "child_cpu_ms",
+        "dump_pct",
+        "map_pct",
+        "bulk_pct",
+        "other_pct",
+        "small_sample"
+      ],
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/stage_model"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "COMPLETED/PARTIAL rows with stages that contributed."
+        },
+        "wall_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dump_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "map_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bulk_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "other_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "child_cpu_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dump_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Null for in_process."
+        },
+        "map_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "bulk_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "other_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "small_sample": {
+          "type": "boolean",
+          "description": "True when summed wall_ms < 200 (percentages are noise)."
+        }
+      }
+    },
+    "file_evtx_stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wall_ms",
+        "dump_ms",
+        "loads_ms",
+        "map_ms",
+        "blob_ms",
+        "bulk_ms",
+        "python_cpu_ms",
+        "dump_pct",
+        "loads_pct",
+        "map_pct",
+        "blob_pct",
+        "bulk_pct",
+        "python_cpu_pct"
+      ],
+      "properties": {
+        "wall_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dump_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "loads_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "map_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "blob_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bulk_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "python_cpu_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Parent RUSAGE_SELF user+sys over the parse (ms)."
+        },
+        "dump_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "loads_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "map_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "blob_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "bulk_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "python_cpu_pct": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "python_cpu_ms as a percent of wall_ms. Not capped at 100."
+        }
+      }
+    },
+    "summary_evtx_stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "wall_ms",
+        "dump_ms",
+        "loads_ms",
+        "map_ms",
+        "blob_ms",
+        "bulk_ms",
+        "python_cpu_ms",
+        "dump_pct",
+        "loads_pct",
+        "map_pct",
+        "blob_pct",
+        "bulk_pct",
+        "python_cpu_pct",
+        "small_sample"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wall_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dump_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "loads_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "map_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "blob_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "bulk_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "python_cpu_ms": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "dump_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "loads_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "map_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "blob_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "bulk_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "python_cpu_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "small_sample": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

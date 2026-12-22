@@ -1,0 +1,3 @@
+# Fetched hive binaries (pinned URL + SHA-256 in manifest.json). Never commit.
+cache/
+*.partial

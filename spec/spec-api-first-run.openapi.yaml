@@ -1,0 +1,141 @@
+openapi: 3.0.3
+info:
+  title: First-run admin setup
+  version: 1.0.0
+  description: |
+    Creates the first superuser and organization on a database with zero users.
+    After that, or if any user already exists, the endpoint is closed and returns
+    404. Deleting every user does not reopen it.
+
+    No authentication. Session authentication is disabled on this route so a
+    browser can submit the form without a CSRF cookie. The public install binds
+    the app to 127.0.0.1. Create the account before sharing the computer.
+
+    The response never includes the password.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: FirstRun
+    description: One-time bootstrap when the user table is empty
+
+paths:
+  /first-run/:
+    get:
+      tags: [FirstRun]
+      summary: Whether first-run setup is still open
+      operationId: getFirstRun
+      security: []
+      responses:
+        "200":
+          description: No users exist and the gate is open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstRunStatus"
+              example:
+                available: true
+        "404":
+          description: Setup is closed and must not be reopened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstRunClosed"
+              example:
+                available: false
+    post:
+      tags: [FirstRun]
+      summary: Create the first superuser and organization
+      operationId: createFirstRun
+      security: []
+      description: |
+        Idempotency: a second successful call is impossible. Overlapping calls
+        serialize on the first-run gate row; exactly one creates the account and
+        the other receives 404. A validation error does not consume the gate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirstRunRequest"
+            example:
+              username: admin
+              password: S3cure-Setup-Phrase
+              organization_name: Contoso Lab
+      responses:
+        "201":
+          description: Account and organization created. Gate is now consumed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstRunCreated"
+              example:
+                username: admin
+                organization:
+                  id: 1
+                  name: Contoso Lab
+        "400":
+          description: Username, password, or organization name failed validation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+        "404":
+          description: Setup is closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstRunClosed"
+
+components:
+  schemas:
+    FirstRunStatus:
+      type: object
+      required: [available]
+      properties:
+        available:
+          type: boolean
+          enum: [true]
+    FirstRunClosed:
+      type: object
+      required: [available]
+      properties:
+        available:
+          type: boolean
+          enum: [false]
+    FirstRunRequest:
+      type: object
+      required: [username, password, organization_name]
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          maxLength: 150
+        password:
+          type: string
+          format: password
+          maxLength: 256
+        organization_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+    FirstRunCreated:
+      type: object
+      required: [username, organization]
+      properties:
+        username:
+          type: string
+        organization:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string

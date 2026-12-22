@@ -1,0 +1,571 @@
+#!/usr/bin/env bash
+# One command for the owner Docker checks on #387 / #361.
+#
+# From the repo root, after the stack is up:
+#   git checkout cursor/public-sample-stage-split-bc91
+#   docker compose up -d --build
+#   ./scripts/testbed-stage-split-checks
+#
+# Fetches public samples with hardlink/copy staging (Docker-safe), runs dry
+# stage-split (cores 1 and all as separate finalized runs), es-local on plaso
+# MFT and SYSTEM, interleaved overhead A/B (9 pairs; ≤ 2% or within noise of
+# 2% — gate stays 2%), the MFT dump oracle (mft-csv vs standalone -o csv,
+# median of 5), the sink oracle, and capture exceptions.
+#
+# Prints one Markdown block and writes testbed-results/stage-split-checks.md.
+# Touches the public sample corpus only. Never runs docker compose down -v and
+# never deletes volumes.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+if [[ $# -gt 0 ]]; then
+  case "$1" in
+    -h|--help)
+      sed -n '1,20p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "unknown argument: $1" >&2
+      echo "Run with no arguments from the repo root." >&2
+      exit 2
+      ;;
+  esac
+fi
+
+# Ignore any caller TESTBED_CORPUS. This command must not mount other evidence.
+if [[ -n "${TESTBED_CORPUS:-}" ]]; then
+  echo "Note: ignoring TESTBED_CORPUS. This check uses the public sample corpus only."
+fi
+
+# Avoid orphan-container noise when switching dry ↔ es-local compose files.
+export COMPOSE_IGNORE_ORPHANS=True
+
+CACHE="$ROOT/.cache/testbed-public-samples"
+CORPUS="$CACHE/corpus"
+MFT_ONLY="$CACHE/corpus-mft-system"
+RESULTS_ROOT="$ROOT/testbed-results"
+RESULTS_DRY1="$RESULTS_ROOT/stage-split-dry-1"
+RESULTS_DRYALL="$RESULTS_ROOT/stage-split-dry-all"
+RESULTS_ES="$RESULTS_ROOT/stage-split-es-local"
+RESULTS_AB0="$RESULTS_ROOT/stage-split-ab-off"
+RESULTS_AB1="$RESULTS_ROOT/stage-split-ab-on"
+REPORT="$RESULTS_ROOT/stage-split-checks.md"
+STANDALONE_FILE="$RESULTS_ROOT/stage-split-mft-standalone-ms.txt"
+STEP_NOTES_FILE="$RESULTS_ROOT/stage-split-step-notes.json"
+# More pairs shrink median hostage-taking on ~800 ms MFT walls; the report
+# still keeps OVERHEAD_MAX=2% and only widens PASS via the measured noise band.
+AB_PAIRS=9
+
+export PYTHONPATH="$ROOT/backend${PYTHONPATH:+:$PYTHONPATH}"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "error: docker is not installed or not on PATH." >&2
+  echo "Start Docker Desktop, then run: docker compose up -d --build" >&2
+  exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "error: docker daemon is not reachable." >&2
+  echo "Start Docker Desktop, then run: docker compose up -d --build" >&2
+  exit 1
+fi
+if ! docker compose version >/dev/null 2>&1; then
+  echo "error: docker compose (v2+) is required." >&2
+  exit 1
+fi
+
+assert_public_corpus() {
+  local dir="$1"
+  shift
+  python3 - "$dir" "$@" <<'PY'
+import sys
+from pathlib import Path
+
+corpus = Path(sys.argv[1])
+allowed = set(sys.argv[2:])
+if not corpus.is_dir():
+    raise SystemExit(f"public corpus is missing: {corpus}")
+found = []
+for path in corpus.iterdir():
+    if path.name.startswith("."):
+        raise SystemExit(f"refusing hidden file in public corpus: {path.name}")
+    if path.name not in allowed:
+        raise SystemExit(
+            f"refusing non-public file in corpus: {path.name}. "
+            "This check only mounts the public sample corpus."
+        )
+    if path.is_dir():
+        raise SystemExit(f"refusing directory in public corpus: {path.name}")
+    # Must be a real readable file inside Docker (not a broken absolute symlink).
+    if path.is_symlink() and not path.exists():
+        raise SystemExit(
+            f"broken symlink in public corpus: {path.name} -> {path.readlink()!s}. "
+            "Re-stage with hardlinks or --copy."
+        )
+    if not path.is_file() or path.stat().st_size <= 0:
+        raise SystemExit(
+            f"public corpus entry is not a non-empty file: {path.name}"
+        )
+    found.append(path.name)
+if not found:
+    raise SystemExit("public corpus is empty")
+missing = sorted(allowed - set(found))
+if missing and len(allowed) > 2:
+    raise SystemExit("public corpus is missing staged samples: " + ", ".join(missing))
+print(f"corpus ok: {len(found)} public files (readable)")
+PY
+}
+
+manifest_names() {
+  python3 - <<'PY'
+from processor.testbed.public_samples.fetch import load_manifest
+for sample in load_manifest()["samples"]:
+    print(sample["stage_corpus_name"])
+PY
+}
+
+note_step() {
+  local key="$1"
+  local detail="$2"
+  python3 - "$STEP_NOTES_FILE" "$key" "$detail" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+key = sys.argv[2]
+detail = sys.argv[3]
+data = {}
+if path.is_file():
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        data = {}
+if not isinstance(data, dict):
+    data = {}
+data[key] = detail
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+}
+
+ensure_finalized() {
+  # If accumulate left pass files but finalize never wrote results, finalize now.
+  local dir="$1"
+  local sink="${2:-dry}"
+  local corpus="${3:-$CORPUS}"
+  if [[ -f "$dir/testbed-results.json" ]]; then
+    return 0
+  fi
+  shopt -s nullglob
+  local passes=("$dir"/testbed-pass-*.json)
+  shopt -u nullglob
+  if [[ ${#passes[@]} -eq 0 ]]; then
+    return 1
+  fi
+  echo "Note: finalizing leftover pass files in $dir (sink=$sink)"
+  set +e
+  TESTBED_CORPUS="$corpus" TESTBED_RESULTS_DIR="$dir" \
+    ./scripts/testbed --sink "$sink" --finalize-only
+  set -e
+  [[ -f "$dir/testbed-results.json" ]]
+}
+
+results_usable() {
+  local dir="$1"
+  local sink="${2:-dry}"
+  local corpus="${3:-$CORPUS}"
+  ensure_finalized "$dir" "$sink" "$corpus" || true
+  python3 - "$dir" <<'PY'
+import json, sys
+from pathlib import Path
+from processor.testbed.public_samples.report import load_testbed_payload
+
+doc = load_testbed_payload(Path(sys.argv[1]))
+if not doc:
+    raise SystemExit(1)
+files = doc.get("files") or []
+if not files:
+    raise SystemExit(2)
+if int(doc.get("corpus_file_count") or 0) == 0 and not files:
+    raise SystemExit(2)
+print(f"usable results: files={len(files)} corpus_file_count={doc.get('corpus_file_count')}")
+PY
+}
+
+echo "=== Fetch public samples (hardlink/copy; Docker-safe) ==="
+FETCH_OK=1
+FETCH_NOTE="pinned public samples verified and staged (hardlink/copy)"
+: >"$STEP_NOTES_FILE"
+# --copy forces byte copies; fetch.py also prefers hardlink over symlink by default.
+if ! ./scripts/fetch-testbed-public-samples --cache-dir "$CACHE" --copy; then
+  FETCH_OK=0
+  FETCH_NOTE="public sample fetch or hash check failed"
+  note_step fetch "$FETCH_NOTE"
+fi
+
+STAGE_NAMES=()
+while IFS= read -r name; do
+  [[ -n "$name" ]] && STAGE_NAMES+=("$name")
+done < <(manifest_names)
+if [[ "$FETCH_OK" -eq 1 ]]; then
+  assert_public_corpus "$CORPUS" "${STAGE_NAMES[@]}"
+fi
+
+mkdir -p "$MFT_ONLY" "$RESULTS_ROOT"
+if [[ -e "$MFT_ONLY/MFT" ]]; then rm -f "$MFT_ONLY/MFT"; fi
+if [[ -e "$MFT_ONLY/SYSTEM" ]]; then rm -f "$MFT_ONLY/SYSTEM"; fi
+if [[ -d "$MFT_ONLY" ]]; then
+  assert_public_corpus "$MFT_ONLY" MFT SYSTEM || {
+    if [[ -n "$(ls -A "$MFT_ONLY")" ]]; then
+      echo "error: corpus-mft-system contains files other than public MFT and SYSTEM" >&2
+      exit 1
+    fi
+  }
+fi
+if [[ "$FETCH_OK" -eq 1 ]]; then
+  cp -f "$CORPUS/MFT" "$CORPUS/SYSTEM" "$MFT_ONLY/"
+  assert_public_corpus "$MFT_ONLY" MFT SYSTEM
+fi
+
+DOCKER_NCPU="$(docker info --format '{{.NCPU}}' 2>/dev/null || true)"
+if [[ ! "$DOCKER_NCPU" =~ ^[0-9]+$ ]] || [[ "$DOCKER_NCPU" -lt 1 ]]; then
+  DOCKER_NCPU=1
+fi
+echo "Docker engine CPUs: $DOCKER_NCPU"
+
+run_testbed() {
+  local corpus="$1"
+  local results="$2"
+  local mode="$3"
+  shift 3
+  local sink="dry"
+  # Peek at args for --sink so finalize repair uses the same compose file.
+  local prev=""
+  for arg in "$@"; do
+    if [[ "$prev" == "--sink" ]]; then
+      sink="$arg"
+    elif [[ "$arg" == --sink=* ]]; then
+      sink="${arg#*=}"
+    fi
+    prev="$arg"
+  done
+  if [[ "$mode" == "focused" ]]; then
+    assert_public_corpus "$corpus" MFT SYSTEM
+  else
+    assert_public_corpus "$corpus" "${STAGE_NAMES[@]}"
+  fi
+  mkdir -p "$results"
+  set +e
+  TESTBED_CORPUS="$corpus" TESTBED_RESULTS_DIR="$results" ./scripts/testbed "$@"
+  local rc=$?
+  set -e
+  if results_usable "$results" "$sink" "$corpus"; then
+    return 0
+  fi
+  if [[ "$rc" -eq 0 || "$rc" -eq 3 ]]; then
+    note_step "empty-pass-$(basename "$results")" \
+      "testbed exited $rc but corpus_file_count/files were empty under $results"
+    return 1
+  fi
+  return "$rc"
+}
+
+DRY1_OK=0
+DRYALL_OK=0
+if [[ "$FETCH_OK" -eq 1 ]]; then
+  echo "=== Dry stage split: cores 1 (full public corpus) ==="
+  export TESTBED_STAGE_TIMING=1
+  if run_testbed "$CORPUS" "$RESULTS_DRY1" full --sink dry --cores 1; then
+    DRY1_OK=1
+    note_step dry-cores-1 "wrote usable results under stage-split-dry-1"
+  else
+    note_step dry-cores-1 "failed or 0 file-steps under stage-split-dry-1"
+  fi
+
+  echo "=== Dry stage split: cores all (full public corpus) ==="
+  if [[ "$DOCKER_NCPU" -lt 2 ]]; then
+    note_step dry-cores-all \
+      "skipped: Docker reports ${DOCKER_NCPU} CPU(s); need at least 2 for cores 1 and all"
+    note_step dry \
+      "dry-cores-all skipped because Docker NCPU=${DOCKER_NCPU}; raise Docker Desktop CPUs and rerun"
+  else
+    if run_testbed "$CORPUS" "$RESULTS_DRYALL" full --sink dry --cores all; then
+      DRYALL_OK=1
+      note_step dry-cores-all "wrote usable results under stage-split-dry-all"
+    else
+      note_step dry-cores-all "failed or 0 file-steps under stage-split-dry-all"
+      note_step dry \
+        "dry-cores-all did not produce results; cores 1 may still be present from stage-split-dry-1"
+    fi
+  fi
+  if [[ "$DRY1_OK" -eq 1 && "$DRYALL_OK" -eq 1 ]]; then
+    note_step dry "full public corpus, separate finalized runs for cores 1 and all"
+  elif [[ "$DRY1_OK" -eq 0 && "$DRYALL_OK" -eq 0 ]]; then
+    note_step dry "dry-cores-1 and dry-cores-all both missing usable results (0 file-steps?)"
+  fi
+
+  echo "=== es-local on plaso MFT and SYSTEM ==="
+  set +e
+  run_testbed "$MFT_ONLY" "$RESULTS_ES" focused --sink es-local --cores 1
+  ES_RC=$?
+  set -e
+  if [[ "$ES_RC" -eq 0 ]]; then
+    note_step es_local "wrote usable results under stage-split-es-local"
+  elif ensure_finalized "$RESULTS_ES" es-local "$MFT_ONLY" \
+    && results_usable "$RESULTS_ES" es-local "$MFT_ONLY"; then
+    note_step es_local "finalized leftover pass files under stage-split-es-local"
+  else
+    ES_DETAIL="es-local failed (exit ${ES_RC})"
+    if [[ -f "$RESULTS_ES/testbed-pass-1.json" && ! -f "$RESULTS_ES/testbed-results.json" ]]; then
+      ES_DETAIL="${ES_DETAIL}; pass JSON present but finalize did not write testbed-results.json"
+    elif [[ ! -f "$RESULTS_ES/testbed-pass-1.json" && ! -f "$RESULTS_ES/testbed-results.json" ]]; then
+      ES_DETAIL="${ES_DETAIL}; no pass or results JSON (check testbed-es health / FINAL_DEPS)"
+    fi
+    note_step es_local "$ES_DETAIL"
+    echo "error: $ES_DETAIL" >&2
+    ls -la "$RESULTS_ES" >&2 || true
+  fi
+
+  echo "=== Overhead A/B (interleaved off/on, ${AB_PAIRS} pairs) ==="
+  MFT_SIZE_BYTES=0
+  SYSTEM_SIZE_BYTES=0
+  if [[ -f "$CORPUS/MFT" ]]; then
+    MFT_SIZE_BYTES="$(wc -c < "$CORPUS/MFT" | tr -d ' ')"
+  fi
+  if [[ -f "$CORPUS/SYSTEM" ]]; then
+    SYSTEM_SIZE_BYTES="$(wc -c < "$CORPUS/SYSTEM" | tr -d ' ')"
+  fi
+
+  # Warm once so the first off sample is not charged for cold imports.
+  export TESTBED_STAGE_TIMING=1
+  run_testbed "$MFT_ONLY" "$RESULTS_ROOT/stage-split-ab-warmup" focused \
+    --sink dry --cores 1 --repeats 1 || true
+
+  mkdir -p "$RESULTS_AB0" "$RESULTS_AB1"
+  python3 - "$RESULTS_AB0" "$RESULTS_AB1" "$MFT_SIZE_BYTES" "$SYSTEM_SIZE_BYTES" <<'PY'
+import json, sys
+from pathlib import Path
+for d in (Path(sys.argv[1]), Path(sys.argv[2])):
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "testbed-results.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.4.0",
+                "sink": "dry",
+                "files": [],
+                "summaries": [],
+                "core_counts": [1],
+                "mft_size": int(sys.argv[3]),
+                "system_size": int(sys.argv[4]),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+PY
+
+  collect_parser_walls() {
+    local json="$1"
+    python3 - "$json" "$MFT_SIZE_BYTES" "$SYSTEM_SIZE_BYTES" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+mft_size = int(sys.argv[2])
+system_size = int(sys.argv[3])
+if not path.is_file():
+    raise SystemExit(0)
+doc = json.loads(path.read_text(encoding="utf-8"))
+wanted = {
+    ("mft", mft_size),
+    ("mft-csv", mft_size),
+    ("registry", system_size),
+}
+for row in doc.get("files") or []:
+    parser = str(row.get("parser") or "")
+    size = int(row.get("size_bytes") or -1)
+    if int(row.get("cores") or 0) != 1:
+        continue
+    if (parser, size) not in wanted:
+        continue
+    if row.get("wall_time_ms") is None:
+        continue
+    print(f"{parser}\t{float(row['wall_time_ms'])}")
+PY
+  }
+
+  append_ab_walls() {
+    local side="$1"  # off|on
+    local round_json="$2"
+    local out_dir
+    if [[ "$side" == "off" ]]; then
+      out_dir="$RESULTS_AB0"
+    else
+      out_dir="$RESULTS_AB1"
+    fi
+    python3 - "$out_dir/testbed-results.json" "$round_json" "$MFT_SIZE_BYTES" "$SYSTEM_SIZE_BYTES" <<'PY'
+import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+round_path = Path(sys.argv[2])
+mft_size = int(sys.argv[3])
+system_size = int(sys.argv[4])
+doc = json.loads(out.read_text(encoding="utf-8"))
+round_doc = json.loads(round_path.read_text(encoding="utf-8"))
+wanted = {
+    "mft": mft_size,
+    "mft-csv": mft_size,
+    "registry": system_size,
+}
+for row in round_doc.get("files") or []:
+    parser = str(row.get("parser") or "")
+    if parser not in wanted:
+        continue
+    if int(row.get("cores") or 0) != 1:
+        continue
+    if int(row.get("size_bytes") or -1) != wanted[parser]:
+        continue
+    if row.get("wall_time_ms") is None:
+        continue
+    doc.setdefault("files", []).append(
+        {
+            "parser": parser,
+            "cores": 1,
+            "size_bytes": wanted[parser],
+            "status": "COMPLETED",
+            "wall_time_ms": float(row["wall_time_ms"]),
+            "stages": None,
+        }
+    )
+doc["timing_repeats"] = max(
+    1,
+    len([f for f in doc.get("files") or [] if f.get("parser") == "mft"]),
+)
+out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+PY
+  }
+
+  for ((i = 1; i <= AB_PAIRS; i++)); do
+    echo "--- A/B pair $i / $AB_PAIRS (off then on) ---"
+    ROUND_OFF="$RESULTS_ROOT/stage-split-ab-round-${i}-off"
+    ROUND_ON="$RESULTS_ROOT/stage-split-ab-round-${i}-on"
+    export TESTBED_STAGE_TIMING=0
+    if ! run_testbed "$MFT_ONLY" "$ROUND_OFF" focused --sink dry --cores 1 --repeats 1 --no-warmup; then
+      note_step "ab-off-round-$i" "failed"
+      continue
+    fi
+    export TESTBED_STAGE_TIMING=1
+    if ! run_testbed "$MFT_ONLY" "$ROUND_ON" focused --sink dry --cores 1 --repeats 1 --no-warmup; then
+      note_step "ab-on-round-$i" "failed"
+      continue
+    fi
+    append_ab_walls off "$ROUND_OFF/testbed-results.json"
+    append_ab_walls on "$ROUND_ON/testbed-results.json"
+    collect_parser_walls "$ROUND_OFF/testbed-results.json" | sed "s/^/off[$i] /"
+    collect_parser_walls "$ROUND_ON/testbed-results.json" | sed "s/^/on[$i] /"
+  done
+  note_step ab \
+    "interleaved off/on pairs=${AB_PAIRS}; paired-median overhead; PASS if ≤2% or within off-side MAD noise of 2%"
+fi
+
+echo "=== MFT dump oracle (median of 5, same testbed image) ==="
+STANDALONE_MS=""
+if [[ "$FETCH_OK" -eq 1 && -f "$MFT_ONLY/MFT" ]]; then
+  export TESTBED_CORPUS="$MFT_ONLY"
+  export TESTBED_RESULTS_DIR="$RESULTS_ROOT/stage-split-mft-oracle"
+  export TESTBED_DOCKER_CPUS="1.0"
+  mkdir -p "$TESTBED_RESULTS_DIR"
+  set +e
+  ORACLE_OUT="$(
+    docker compose -f docker-compose.yml -f docker-compose.testbed.yml \
+      --profile testbed run --rm --no-deps \
+      -e "PYTHONUNBUFFERED=1" \
+      -e "SKIP_DB_MIGRATE=1" \
+      -T \
+      testbed \
+      python - <<'PY'
+import statistics
+import subprocess
+import sys
+import time
+
+cmd = ["/usr/local/bin/fe-mft", "-o", "csv", "/corpus/MFT"]
+try:
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+except FileNotFoundError as exc:
+    print(f"ORACLE_ERROR=fe-mft missing: {exc}", file=sys.stderr)
+    raise SystemExit(2)
+except subprocess.CalledProcessError as exc:
+    print(f"ORACLE_ERROR=fe-mft warm-up failed exit={exc.returncode}", file=sys.stderr)
+    if exc.stderr:
+        print(exc.stderr[-500:], file=sys.stderr)
+    raise SystemExit(exc.returncode or 1)
+
+times = []
+for i in range(5):
+    t0 = time.perf_counter()
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ms = (time.perf_counter() - t0) * 1000.0
+    times.append(ms)
+    print("STANDALONE_RUN_%d_MS=%.3f" % (i + 1, ms))
+print("STANDALONE_MEDIAN_MS=%.3f" % statistics.median(times))
+PY
+  )"
+  ORACLE_RC=$?
+  set -e
+  printf '%s\n' "$ORACLE_OUT"
+  STANDALONE_MS="$(printf '%s\n' "$ORACLE_OUT" | sed -n 's/^STANDALONE_MEDIAN_MS=//p' | tail -n 1)"
+  if [[ -z "$STANDALONE_MS" ]]; then
+    note_step standalone \
+      "fe-mft oracle container exited ${ORACLE_RC}; no STANDALONE_MEDIAN_MS (see ORACLE_ERROR above)"
+    echo "error: MFT dump oracle produced no median (exit ${ORACLE_RC})" >&2
+  else
+    printf '%s\n' "$STANDALONE_MS" > "$STANDALONE_FILE"
+    echo "Standalone median: ${STANDALONE_MS} ms"
+    note_step standalone "median of 5 = ${STANDALONE_MS} ms"
+  fi
+else
+  note_step standalone "skipped: public MFT not staged"
+fi
+
+MFT_SIZE=0
+SYSTEM_SIZE=0
+if [[ -f "$CORPUS/MFT" ]]; then
+  MFT_SIZE="$(wc -c < "$CORPUS/MFT" | tr -d ' ')"
+fi
+if [[ -f "$CORPUS/SYSTEM" ]]; then
+  SYSTEM_SIZE="$(wc -c < "$CORPUS/SYSTEM" | tr -d ' ')"
+fi
+
+GIT_SHA="$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+OVERHEAD_METHOD="interleaved TESTBED_STAGE_TIMING=0/1 pairs=${AB_PAIRS}; paired-median overhead; PASS if ≤ 2% or within off-side MAD noise of 2% (gate itself stays 2%); each of mft / mft-csv / registry"
+REPORT_ARGS=(
+  python3 -m processor.testbed.public_samples.report
+  --fetch-ok "$FETCH_OK"
+  --fetch-note "$FETCH_NOTE"
+  --dry "$RESULTS_DRY1"
+  --dry "$RESULTS_DRYALL"
+  --es-local "$RESULTS_ES"
+  --ab-off "$RESULTS_AB0"
+  --ab-on "$RESULTS_AB1"
+  --mft-size "$MFT_SIZE"
+  --system-size "$SYSTEM_SIZE"
+  --git-sha "$GIT_SHA"
+  --step-notes "$STEP_NOTES_FILE"
+  --overhead-method "$OVERHEAD_METHOD"
+  --out "$REPORT"
+)
+if [[ -n "$STANDALONE_MS" ]]; then
+  REPORT_ARGS+=(--standalone-ms "$STANDALONE_MS")
+fi
+
+echo
+echo "=== Markdown report ==="
+set +e
+"${REPORT_ARGS[@]}"
+REPORT_RC=$?
+set -e
+echo
+echo "Saved: testbed-results/stage-split-checks.md"
+exit "$REPORT_RC"

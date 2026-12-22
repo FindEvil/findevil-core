@@ -1,0 +1,21 @@
+# Core dependencies for Windows Shell Items Parser
+# ShellBags hive open uses YARP via processor.parsers.registry.hive_reader
+# (pinned in the repo root requirements.txt). No separate hive package here.
+
+# Optional dependencies for specific artifacts
+# Uncomment as needed for different artifact parsers
+
+# For LNK file parsing
+# construct>=2.10.0
+
+# For Jump List parsing  
+# construct>=2.10.0
+
+# For Thumbcache parsing
+# construct>=2.10.0
+
+# For development and testing
+# pytest>=6.0
+# pytest-cov
+# black
+# flake8

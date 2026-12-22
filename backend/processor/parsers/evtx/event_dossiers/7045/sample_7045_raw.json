@@ -1,0 +1,25 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "System",
+      "Computer": "HOST01.example.local",
+      "EventID": 7045,
+      "EventRecordID": 105,
+      "Provider": {
+        "#attributes": {
+          "Name": "Service Control Manager"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:36:12.899659Z"
+        }
+      }
+    },
+    "EventData": {
+      "ServiceName": "BadSvc",
+      "ImagePath": "C:\\temp\\evil.exe",
+      "AccountName": "LocalSystem"
+    }
+  }
+}

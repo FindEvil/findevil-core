@@ -1,0 +1,130 @@
+name: FE MFT
+
+# #350 / #352 / #339: cargo test for fe-mft (Rust 1.88) + action-stream parity
+# inside the backend image (CSV vs ocsf-bulk). Public/synthetic only.
+# Image build uses the same GHA cache scope as SDD Validation's backend image
+# (fe-backend) so this job stays cheap.
+
+on:
+  pull_request:
+    paths:
+      - "experiments/rust-parsers/fe-mft/**"
+      - "experiments/rust-parsers/Cargo.toml"
+      - "experiments/rust-parsers/Cargo.lock"
+      - "experiments/rust-parsers/rust-toolchain.toml"
+      - "experiments/rust-parsers/fuzz/corpus/fe_mft_fuzz/**"
+      - "backend/processor/parsers/mft/**"
+      - "backend/processor/testbed/mft_action_parity.py"
+      - "backend/processor/testbed/mft_fixtures/**"
+      - "backend/processor/test_mft_action_parity.py"
+      - "backend/processor/management/commands/mft_action_parity.py"
+      - "scripts/mft-action-parity"
+      - "scripts/mft-action-parity-ci"
+      - ".github/workflows/fe-mft.yml"
+      - "frontend/findevilanalyzer/e2e/fixtures/public-evtx-mft.zip"
+      - "backend/Dockerfile"
+  push:
+    branches: [main]
+    paths:
+      - "experiments/rust-parsers/fe-mft/**"
+      - "experiments/rust-parsers/Cargo.toml"
+      - "experiments/rust-parsers/Cargo.lock"
+      - "experiments/rust-parsers/rust-toolchain.toml"
+      - "experiments/rust-parsers/fuzz/corpus/fe_mft_fuzz/**"
+      - "backend/processor/parsers/mft/**"
+      - "backend/processor/testbed/mft_action_parity.py"
+      - "backend/processor/testbed/mft_fixtures/**"
+      - "backend/processor/test_mft_action_parity.py"
+      - "backend/processor/management/commands/mft_action_parity.py"
+      - "scripts/mft-action-parity"
+      - "scripts/mft-action-parity-ci"
+      - ".github/workflows/fe-mft.yml"
+      - "frontend/findevilanalyzer/e2e/fixtures/public-evtx-mft.zip"
+      - "backend/Dockerfile"
+
+concurrency:
+  group: fe-mft-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-test:
+    name: cargo test -p fe-mft (1.88)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: experiments/rust-parsers
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust 1.88
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            experiments/rust-parsers/target
+          key: fe-mft-cargo-${{ runner.os }}-1.88-${{ hashFiles('experiments/rust-parsers/Cargo.lock') }}
+          restore-keys: |
+            fe-mft-cargo-${{ runner.os }}-1.88-
+
+      - name: cargo test -p fe-mft
+        run: cargo test -p fe-mft --locked
+
+  action-parity:
+    name: MFT action parity (backend image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Same Dockerfile + GHA cache scope as SDD Validation "Build backend image"
+      # (scope=fe-backend) so layers are shared and this job stays cheap.
+      - name: Build backend image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          target: core
+          push: false
+          load: true
+          tags: fe-backend:ci
+          cache-from: type=gha,scope=fe-backend
+          cache-to: type=gha,mode=max,scope=fe-backend
+
+      - name: Run CSV-vs-stream action parity suite
+        env:
+          MFT_PARITY_REQUIRED: "1"
+        run: |
+          set -euo pipefail
+          WORK="${RUNNER_TEMP}/mft-action-parity"
+          mkdir -p "$WORK"
+          # Image has fe-mft + Django. Mount the checkout for the public
+          # e2e zip, fuzz corpus, and scripts/mft-action-parity-ci.
+          # The image binary is rebuilt from this PR's fe-mft sources via the
+          # Dockerfile; if the image is cached from main before ocsf-bulk, the
+          # suite fails because MFT_PARITY_REQUIRED=1 (rebuild picks up changes).
+          docker run --rm \
+            --network none \
+            -v "${GITHUB_WORKSPACE}:/workspace:ro" \
+            -v "${WORK}:/work" \
+            -e MFT_PARITY_REQUIRED=1 \
+            -e FE_REPO_ROOT=/workspace \
+            -e DJANGO_USE_SQLITE_TESTS=1 \
+            -e DJANGO_SECRET_KEY=mft-action-parity-ci \
+            -e SKIP_DB_MIGRATE=1 \
+            -e PYTHONPATH=/workspace/backend \
+            -w /workspace \
+            --entrypoint "" \
+            fe-backend:ci \
+            ./scripts/mft-action-parity-ci --work-dir /work

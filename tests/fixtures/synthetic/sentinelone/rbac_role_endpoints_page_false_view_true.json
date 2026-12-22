@@ -1,0 +1,24 @@
+{
+  "data": {
+    "id": "role-contoso-partial-endpoints",
+    "name": "Contoso Site Endpoints Partial",
+    "permissions": [
+      {
+        "title": "Endpoints",
+        "value": false,
+        "permissions": [
+          { "title": "View", "value": true },
+          { "title": "File Fetch", "value": false }
+        ]
+      },
+      {
+        "title": "Remote Shell",
+        "value": false
+      },
+      {
+        "title": "Alerts",
+        "value": true
+      }
+    ]
+  }
+}

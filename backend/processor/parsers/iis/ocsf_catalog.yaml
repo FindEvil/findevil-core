@@ -1,0 +1,206 @@
+artifact_type: iis
+title: IIS web server logs
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  W3C / IIS / NCSA access rows and HTTPERR (ticket 2). HTTP Activity 4002;
+  request-less HTTPERR uses Network Activity 4001. See ADR-0020.
+classes:
+  - class_uid: 4002
+    name: HTTP Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/http_activity
+    description: IIS access lines and HTTPERR rows with method or status
+  - class_uid: 4001
+    name: Network Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/network_activity
+    description: HTTPERR rows with neither method nor status (Fail)
+activity_mappings:
+  - source: cs-method GET
+    activity_id: 3
+    meaning: Get
+    applies_to_class_uids: [4002]
+  - source: cs-method POST
+    activity_id: 6
+    meaning: Post
+    applies_to_class_uids: [4002]
+  - source: HTTPERR request-less Fail
+    activity_id: 4
+    meaning: Fail
+    applies_to_class_uids: [4001]
+objects:
+  - name: http_request
+    fields:
+      - path: http_method
+        type: string
+        description: W3C cs-method
+        required: false
+      - path: url.path
+        type: string
+        description: W3C cs-uri-stem (verbatim)
+        required: false
+      - path: url.query_string
+        type: string
+        description: W3C cs-uri-query (verbatim)
+        required: false
+      - path: url.hostname
+        type: string
+        description: W3C cs-host
+        required: false
+      - path: user_agent
+        type: string
+        description: W3C cs(User-Agent) with + decoded to space
+        required: false
+      - path: x_forwarded_for
+        type: string
+        description: Custom X-Forwarded-For column when present
+        required: false
+      - path: length
+        type: integer
+        description: W3C cs-bytes
+        required: false
+      - path: version
+        type: string
+        description: W3C/HTTPERR cs-version
+        required: false
+  - name: http_response
+    fields:
+      - path: code
+        type: integer
+        description: W3C sc-status
+        required: false
+      - path: latency
+        type: integer
+        description: W3C time-taken (milliseconds)
+        required: false
+      - path: length
+        type: integer
+        description: W3C sc-bytes
+        required: false
+  - name: src_endpoint
+    fields:
+      - path: ip
+        type: string
+        description: W3C c-ip
+        required: false
+      - path: port
+        type: integer
+        description: Client source port when present
+        required: false
+  - name: dst_endpoint
+    fields:
+      - path: ip
+        type: string
+        description: W3C s-ip
+        required: false
+      - path: port
+        type: integer
+        description: W3C s-port
+        required: false
+      - path: svc_name
+        type: string
+        description: W3C s-sitename
+        required: false
+  - name: actor
+    fields:
+      - path: user.name
+        type: string
+        description: W3C cs-username
+        required: false
+      - path: user.domain
+        type: string
+        description: Domain parsed from cs-username
+        required: false
+  - name: device
+    fields:
+      - path: hostname
+        type: string
+        description: W3C s-computername or system name
+        required: false
+      - path: name
+        type: string
+        description: System name from upload context
+        required: false
+      - path: type_id
+        type: integer
+        description: Device type placeholder
+        required: false
+unmapped:
+  - path: record_kind
+    type: string
+    description: access (W3C/IIS/NCSA) or httperr (HTTP.sys)
+    required: true
+  - path: iis.log_session_uid
+    type: string
+    description: Stable id per #Fields block in a file
+    required: true
+  - path: iis.log_file
+    type: string
+    description: Source log basename
+    required: true
+  - path: iis.line_no
+    type: integer
+    description: Physical line number in the log
+    required: true
+  - path: iis.sc_substatus
+    type: string
+    description: W3C sc-substatus
+    required: false
+  - path: iis.sc_win32_status
+    type: string
+    description: W3C sc-win32-status
+    required: false
+  - path: iis.cs_cookie
+    type: string
+    description: W3C cs(Cookie) verbatim copy
+    required: false
+  - path: iis.user_agent_raw
+    type: string
+    description: W3C cs(User-Agent) before + decoding
+    required: false
+  - path: iis.custom
+    type: object
+    description: Non-standard W3C columns
+    required: false
+  - path: iis.site_id
+    type: integer
+    description: Numeric site id parsed from s-sitename
+    required: false
+  - path: iis.time_basis
+    type: string
+    description: local_unknown_offset for IIS native format
+    required: false
+  - path: iis.s_reason
+    type: string
+    description: HTTPERR s-reason
+    required: false
+  - path: iis.s_queuename
+    type: string
+    description: HTTPERR s-queuename
+    required: false
+  - path: iis.s_siteid
+    type: integer
+    description: HTTPERR s-siteid
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: false
+  - path: type
+    type: string
+    description: Artifact type literal iis
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_iis_ocsf.json
+  - samples/sample_iis_httperr_http_ocsf.json
+  - samples/sample_iis_httperr_network_ocsf.json

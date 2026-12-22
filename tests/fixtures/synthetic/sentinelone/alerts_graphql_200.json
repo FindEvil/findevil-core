@@ -1,0 +1,40 @@
+{
+  "data": {
+    "alerts": {
+      "edges": [
+        {
+          "node": {
+            "id": "8001004001",
+            "name": "Suspicious PowerShell execution",
+            "ruleName": "Suspicious PowerShell",
+            "description": "PowerShell launched with encoded command on HOST-A",
+            "severity": "high",
+            "status": "new",
+            "detectedAt": "2025-12-02T10:00:00Z",
+            "agentId": "111222333445",
+            "agentUuid": "aaaaaaaa-bbbb-cccc-dddd-222222222222",
+            "computerName": "HOST-A"
+          }
+        },
+        {
+          "node": {
+            "id": "8001004002",
+            "name": "Unlinked alert sample",
+            "ruleName": "Generic Detection",
+            "description": "Alert for an agent not yet in Systems",
+            "severity": "medium",
+            "status": "new",
+            "detectedAt": "2025-12-02T11:00:00Z",
+            "agentId": "555666777888",
+            "agentUuid": "aaaaaaaa-bbbb-cccc-dddd-555555555555",
+            "computerName": "ORPHAN-01"
+          }
+        }
+      ],
+      "pageInfo": {
+        "endCursor": null,
+        "hasNextPage": false
+      }
+    }
+  }
+}

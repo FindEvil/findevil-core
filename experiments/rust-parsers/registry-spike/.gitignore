@@ -1,0 +1,12 @@
+/target/
+/cache/
+/output/
+/data/
+*.hive
+*.dat
+*.LOG
+*.LOG1
+*.LOG2
+*.log
+*.log1
+*.log2

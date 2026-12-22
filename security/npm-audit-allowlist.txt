@@ -1,0 +1,3 @@
+# Documented npm audit waivers for verify.sh (high/critical only).
+# Next.js was upgraded to 16.x; prior Next 14.x GHSA waivers were removed.
+# Add a GHSA id here only with a short justification comment above it.

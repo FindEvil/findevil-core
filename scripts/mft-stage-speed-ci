@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# CI smoke wrapper for #437 (not a stability claim).
+#
+# Defaults: 8 MiB amplify, 2 repeats, cores 1,2,4. That is enough to prove the
+# stage-split harness runs end-to-end in GHA. It is NOT a median-stability
+# benchmark — local/full runs should use ./scripts/mft-stage-speed with higher
+# --repeats (e.g. 3) and larger --target-bytes. JSON always reports rel_stdev;
+# CI does not enforce a rel_stdev threshold.
+#
+# Does not implement #412 parser-bench; sits beside that future gate.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+RESULTS_DIR="${MFT_STAGE_SPEED_RESULTS_DIR:-${ROOT}/testbed-results}"
+mkdir -p "${RESULTS_DIR}"
+export TESTBED_RESULTS_DIR="${RESULTS_DIR}"
+export GIT_SHA="${GIT_SHA:-$(git -C "${ROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo nogit)}"
+# Smoke defaults — override via env when needed.
+TARGET_BYTES="${MFT_STAGE_SPEED_TARGET_BYTES:-$((8 * 1024 * 1024))}"
+REPEATS="${MFT_STAGE_SPEED_REPEATS:-2}"
+exec "${ROOT}/scripts/mft-stage-speed" \
+  --target-bytes "${TARGET_BYTES}" \
+  --repeats "${REPEATS}" \
+  --cores "${MFT_STAGE_SPEED_CORES:-1,2,4}" \
+  --results-dir "${RESULTS_DIR}" \
+  --markdown \
+  "$@"

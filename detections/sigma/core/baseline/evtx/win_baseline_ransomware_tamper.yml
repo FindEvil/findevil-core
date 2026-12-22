@@ -1,0 +1,32 @@
+title: Baseline Hunt — Ransomware backup and recovery tamper
+id: 9e4469e4-4bdc-5d15-8d9d-d468ad51c200
+status: stable
+description: >
+  Shadow copy deletion, backup catalog wipe, recovery sabotage, and journal clearing.
+  HM-2b baseline.family.ransomware_tamper.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: evtx
+tags:
+  - attack.impact
+  - attack.t1490
+  - baseline.family.ransomware_tamper
+detection:
+  selection:
+    search_blob|contains:
+      - vssadmin delete shadows
+      - vssadmin.exe delete
+      - delete shadows
+      - wmic shadowcopy delete
+      - Win32_ShadowCopy
+      - wbadmin delete catalog
+      - wbadmin delete
+      - bcdedit
+      - recoveryenabled
+      - 'cipher /w'
+      - wevtutil cl
+      - fsutil usn deletejournal
+  condition: selection
+level: high

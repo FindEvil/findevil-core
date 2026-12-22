@@ -1,0 +1,33 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "WS-01.contoso.com",
+      "EventID": 5379,
+      "EventRecordID": 2001,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-06-01T12:10:00.000000Z"
+        }
+      }
+    },
+    "EventData": {
+      "SubjectUserSid": "S-1-5-21-111-222-333-1001",
+      "SubjectUserName": "alice",
+      "SubjectDomainName": "CONTOSO",
+      "SubjectLogonId": "0xabc123",
+      "TargetName": "WindowsLive:target=virtualapp/didlogical",
+      "Type": 0,
+      "CountOfCredentialsReturned": 1,
+      "ReadOperation": "%%8100",
+      "ReturnCode": 0,
+      "ProcessCreationTime": "2024-06-01T12:09:00.000000Z",
+      "ClientProcessId": 4242
+    }
+  }
+}

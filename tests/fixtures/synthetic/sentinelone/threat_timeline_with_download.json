@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "id": "act-9001003001-1",
+      "primaryDescription": "Threat file fetched for Contoso sample",
+      "data": {
+        "downloadUrl": "/agents/111222333444/uploads/9001003001/threat.zip",
+        "filePath": "C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe"
+      }
+    },
+    {
+      "id": "act-9001003001-0",
+      "primaryDescription": "Threat detected",
+      "data": {}
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "totalItems": 2
+  }
+}

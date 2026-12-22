@@ -1,0 +1,67 @@
+# Celery memory worker: MemProcFS (#516) + Django backend (#517).
+# Python API only — no FUSE.
+
+ARG MEMPROCFS_VERSION=5.19.6
+ARG MEMPROCFS_DATE=20261213
+ARG MEMPROCFS_X64_SHA256=d8ee83075dd357bceb796d46ec63898a81181a6f1183e06267fd6255b50b4525
+ARG MEMPROCFS_AARCH64_SHA256=56ddc3bd052732371a56217bc621f70b7bd61a227e0095265f2874ee2a4b8c17
+ARG MEMPROCFS_SRC_SHA256=2720188562896abf26d46559c5646a41175de1fec18cb80ba664908c1909fdb4
+
+FROM python:3.12-slim-bookworm AS memprocfs-fetch
+ARG MEMPROCFS_VERSION MEMPROCFS_DATE MEMPROCFS_X64_SHA256 MEMPROCFS_AARCH64_SHA256 MEMPROCFS_SRC_SHA256 TARGETARCH
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates curl tar \
+    && if [ "${TARGETARCH}" = "arm64" ]; then \
+         apt-get install -y --no-install-recommends gcc make pkg-config libc6-dev; \
+       fi \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /tmp/fetch
+COPY scripts/memory/fetch_memprocfs.sh scripts/memory/rebuild_vmmpyc_arm64.sh /tmp/fetch/
+RUN chmod +x /tmp/fetch/fetch_memprocfs.sh /tmp/fetch/rebuild_vmmpyc_arm64.sh \
+    && MEMPROCFS_VERSION="${MEMPROCFS_VERSION}" MEMPROCFS_DATE="${MEMPROCFS_DATE}" \
+       MEMPROCFS_X64_SHA256="${MEMPROCFS_X64_SHA256}" MEMPROCFS_AARCH64_SHA256="${MEMPROCFS_AARCH64_SHA256}" \
+       TARGETARCH="${TARGETARCH}" bash /tmp/fetch/fetch_memprocfs.sh \
+    && MEMPROCFS_SRC_SHA256="${MEMPROCFS_SRC_SHA256}" TARGETARCH="${TARGETARCH}" \
+       bash /tmp/fetch/rebuild_vmmpyc_arm64.sh
+
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=file_processor.settings \
+    MEMPROCFS_HOME=/opt/memprocfs \
+    LD_LIBRARY_PATH=/opt/memprocfs \
+    PYTHONPATH=/opt/memprocfs:/app \
+    MEMORY_SCRATCH_ROOT=/var/fe-memory-scratch
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libusb-1.0-0 \
+        liblz4-1 \
+        libmagic1 \
+        git \
+        ca-certificates \
+        build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --upgrade 'pip>=26.1' \
+    && pip install --no-cache-dir --uploaded-prior-to=P5D -r /tmp/requirements.txt \
+    && apt-get purge -y build-essential \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=memprocfs-fetch /opt/memprocfs /opt/memprocfs
+COPY scripts/memory/smoke_memprocfs.py /opt/fe-memory/smoke_memprocfs.py
+ENV FE_EDITION=core
+COPY backend/manage.py backend/docker-entrypoint.sh /app/
+COPY backend/file_processor/ /app/file_processor/
+COPY backend/processor/ /app/processor/
+COPY backend/memory/ /app/memory/
+
+RUN mkdir -p "${MEMORY_SCRATCH_ROOT}" && chown nobody:nogroup "${MEMORY_SCRATCH_ROOT}"
+
+VOLUME ["${MEMORY_SCRATCH_ROOT}"]
+
+ENTRYPOINT ["/bin/sh", "/app/docker-entrypoint.sh"]
+CMD ["celery", "-A", "file_processor", "worker", "--loglevel=info", "-Q", "memory", "--concurrency=1"]

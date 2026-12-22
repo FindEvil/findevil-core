@@ -1,0 +1,67 @@
+id: synthetic-runkey-persistence
+version: "1.0.0"
+description: >
+  Tiny SYNTHETIC Run-key persistence case for CI and local harness checks.
+  No malware binaries — answer-key only, with a placeholder evidence folder.
+clean_control: false
+public: true
+evidence:
+  path: evidence
+  notes: >
+    Placeholder only. Point --scenario-path / BENCHMARK_SCENARIOS_DIR at a private
+    pack for real disk images. Do not commit malware or live client evidence.
+known_evidence_ids:
+  - doc-run-key-1
+  - doc-dropper-prefetch-1
+ground_truth:
+  artifacts:
+    - id: run-key-evil
+      required: true
+      artifact_type: registry
+      artifact_path: "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Evil"
+      aliases:
+        - "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Evil"
+      timestamp: "2024-01-15T11:58:00Z"
+      attack_technique_id: T1547.001
+      description: Persistence Run key written by the dropper.
+    - id: dropper-exe
+      required: false
+      artifact_type: file
+      artifact_path: "C:\\Users\\alice\\Downloads\\update.exe"
+      timestamp: "2024-01-15T11:55:00Z"
+      attack_technique_id: T1204.002
+      description: User-executed dropper (optional / full-recall).
+  root_cause:
+    description: User executed a dropper that wrote a Run key.
+    host: WS-01
+    user: "contoso\\alice"
+    artifact_path: "C:\\Users\\alice\\Downloads\\update.exe"
+    attack_technique_id: T1204.002
+    match_tokens:
+      - dropper
+      - Run
+  patient_zero:
+    host: WS-01
+    user: "contoso\\alice"
+    first_seen: "2024-01-15T11:55:00Z"
+    description: First host with the dropper and Run key.
+  ordered_timeline:
+    - order: 1
+      description: Dropper executed
+      timestamp: "2024-01-15T11:55:00Z"
+      artifact_type: process
+      artifact_path: "C:\\Users\\alice\\Downloads\\update.exe"
+      attack_technique_id: T1204.002
+      match_tokens:
+        - dropper
+    - order: 2
+      description: Persistence via Run key
+      timestamp: "2024-01-15T11:58:00Z"
+      artifact_type: registry
+      artifact_path: "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Evil"
+      attack_technique_id: T1547.001
+      match_tokens:
+        - Run
+scoring:
+  timestamp_tolerance_seconds: 300
+  speed_cost_normalization: relative_best

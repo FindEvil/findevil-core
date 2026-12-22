@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Content-free FE fe-mft thread parity diff (#347).
+#
+# One command, either on the host (if Django + fe-mft are available) or
+# via the backend container:
+#
+#   ./scripts/mft-parity /path/to/\$MFT
+#   ./scripts/mft-parity /path/to/\$MFT --mode fe-threads
+#   ./scripts/mft-parity /path/to/\$MFT --examples 3   # public samples only
+#
+# Default output is counts and categories only. Never pass client evidence
+# through --examples. No client data belongs in this tool's output.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+if [[ $# -lt 1 ]]; then
+  echo "usage: $0 /path/to/\$MFT [--mode fe-threads] [--examples N] ..." >&2
+  exit 2
+fi
+
+MFT_PATH="$1"
+shift
+
+if [[ ! -f "$MFT_PATH" ]]; then
+  echo "error: MFT file not found: $MFT_PATH" >&2
+  exit 1
+fi
+
+ABS_MFT="$(cd "$(dirname "$MFT_PATH")" && pwd)/$(basename "$MFT_PATH")"
+MFT_DIR="$(dirname "$ABS_MFT")"
+MFT_BASE="$(basename "$ABS_MFT")"
+
+# Prefer an in-tree / already-running backend environment when manage.py works.
+if [[ -f "$ROOT/backend/manage.py" ]] && command -v python3 >/dev/null 2>&1; then
+  if (
+    cd "$ROOT/backend"
+    DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-config.settings}" \
+      python3 manage.py mft_parity --help >/dev/null 2>&1
+  ); then
+    cd "$ROOT/backend"
+    exec python3 manage.py mft_parity "$ABS_MFT" "$@"
+  fi
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "error: need docker (or a working backend Django env) to run mft_parity." >&2
+  exit 1
+fi
+
+if ! docker compose version >/dev/null 2>&1; then
+  echo "error: 'docker compose' (Compose v2+) is required." >&2
+  exit 1
+fi
+
+# Mount only the directory that holds the MFT (read-only). Inside the container
+# the file is always /mft-input/<basename> so host paths never appear in argv logs.
+exec docker compose -f "$ROOT/docker-compose.yml" run --rm --no-deps \
+  -v "${MFT_DIR}:/mft-input:ro" \
+  backend \
+  python manage.py mft_parity "/mft-input/${MFT_BASE}" "$@"

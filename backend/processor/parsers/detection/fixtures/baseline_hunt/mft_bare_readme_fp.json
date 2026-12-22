@@ -1,0 +1,10 @@
+{
+  "class_uid": 1001,
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "mft",
+  "file": {
+    "name": "readme.txt",
+    "path": "/Users/alice/Desktop/readme.txt"
+  }
+}

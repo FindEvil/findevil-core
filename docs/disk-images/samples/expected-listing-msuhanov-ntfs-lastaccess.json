@@ -1,0 +1,263 @@
+{
+  "description": "Independent listing of the public msuhanov ntfs-lastaccess sample. Produced with dfir-ntfs MasterFileTableParser.build_full_paths (this script). The Sleuth Kit / pytsk3 / dfVFS were not used. Directory-walk fallback omits unnamed unused FRS and deleted entries that are no longer in $I30.",
+  "sample_id": "msuhanov-ntfs-lastaccess",
+  "volume_offset_bytes": 65536,
+  "entries": [
+    {
+      "entry_number": 0,
+      "sequence": 1,
+      "full_path": "/$MFT",
+      "name": "$MFT",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 1,
+      "sequence": 1,
+      "full_path": "/$MFTMirr",
+      "name": "$MFTMirr",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 2,
+      "sequence": 2,
+      "full_path": "/$LogFile",
+      "name": "$LogFile",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 3,
+      "sequence": 3,
+      "full_path": "/$Volume",
+      "name": "$Volume",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 4,
+      "sequence": 4,
+      "full_path": "/$AttrDef",
+      "name": "$AttrDef",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 5,
+      "sequence": 5,
+      "full_path": "/.",
+      "name": ".",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 6,
+      "sequence": 6,
+      "full_path": "/$Bitmap",
+      "name": "$Bitmap",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 7,
+      "sequence": 7,
+      "full_path": "/$Boot",
+      "name": "$Boot",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 8,
+      "sequence": 8,
+      "full_path": "/$BadClus",
+      "name": "$BadClus",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 9,
+      "sequence": 9,
+      "full_path": "/$Secure",
+      "name": "$Secure",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 10,
+      "sequence": 10,
+      "full_path": "/$UpCase",
+      "name": "$UpCase",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 11,
+      "sequence": 11,
+      "full_path": "/$Extend",
+      "name": "$Extend",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 24,
+      "sequence": 1,
+      "full_path": "/$Extend/$Quota",
+      "name": "$Quota",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 25,
+      "sequence": 1,
+      "full_path": "/$Extend/$ObjId",
+      "name": "$ObjId",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 26,
+      "sequence": 1,
+      "full_path": "/$Extend/$Reparse",
+      "name": "$Reparse",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 27,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata",
+      "name": "$RmMetadata",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 28,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$Repair",
+      "name": "$Repair",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 29,
+      "sequence": 1,
+      "full_path": "/$Extend/$Deleted",
+      "name": "$Deleted",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 30,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$TxfLog",
+      "name": "$TxfLog",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 31,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$Txf",
+      "name": "$Txf",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 32,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$TxfLog/$Tops",
+      "name": "$Tops",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 33,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$TxfLog/$TxfLog.blf",
+      "name": "$TxfLog.blf",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 34,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$TxfLog/$TxfLogContainer00000000000000000001",
+      "name": "$TxfLogContainer00000000000000000001",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 35,
+      "sequence": 1,
+      "full_path": "/$Extend/$RmMetadata/$TxfLog/$TxfLogContainer00000000000000000002",
+      "name": "$TxfLogContainer00000000000000000002",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 36,
+      "sequence": 1,
+      "full_path": "/System Volume Information",
+      "name": "System Volume Information",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 37,
+      "sequence": 1,
+      "full_path": "/System Volume Information/IndexerVolumeGuid",
+      "name": "IndexerVolumeGuid",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 38,
+      "sequence": 1,
+      "full_path": "/System Volume Information/WPSettings.dat",
+      "name": "WPSettings.dat",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 39,
+      "sequence": 1,
+      "full_path": "/test",
+      "name": "test",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 40,
+      "sequence": 1,
+      "full_path": "/$RECYCLE.BIN",
+      "name": "$RECYCLE.BIN",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 41,
+      "sequence": 1,
+      "full_path": "/$RECYCLE.BIN/S-1-5-21-2341207468-2645333676-3461800803-1001",
+      "name": "S-1-5-21-2341207468-2645333676-3461800803-1001",
+      "type": "folder",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 42,
+      "sequence": 1,
+      "full_path": "/$RECYCLE.BIN/S-1-5-21-2341207468-2645333676-3461800803-1001/desktop.ini",
+      "name": "desktop.ini",
+      "type": "file",
+      "is_deleted": false
+    },
+    {
+      "entry_number": 43,
+      "sequence": 1,
+      "full_path": "/test/1.txt",
+      "name": "1.txt",
+      "type": "file",
+      "is_deleted": false
+    }
+  ]
+}

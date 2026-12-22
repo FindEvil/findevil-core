@@ -1,0 +1,7 @@
+name: Browser activity
+description: Browser databases and session files (history, cookies, logins, session restore, Media History, WebCache)
+scan_type: REGEX
+pattern: (?i)^(History|Archived History|places\.sqlite|History\.db|WebCacheV\d+\.dat|Cookies|Login Data|Media History|Current Session|Last Session|Current Tabs|Last Tabs|cookies\.sqlite|logins\.json|sessionstore\.jsonlz4|recovery\.jsonlz4|previous\.jsonlz4|Cookies\.binarycookies|(Tabs|Session)_\d+)$
+file_type: BROWSER_ACTIVITY
+parser: browser_activity2es
+parser_params: '{input_file} {output_file}'

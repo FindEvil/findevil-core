@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/schema/investigation-playbook.schema.json",
+  "title": "InvestigationAutoTriagePlaybook",
+  "description": "Versioned declarative playbook for Phase 5 guardrailed auto-triage. Playbooks parameterize hunt focus and tool subsets; they do not unlock shell, parser CLIs, or evidence mutation. Governance: spec-architecture-investigation-playbooks.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "playbook_id",
+    "version",
+    "title",
+    "description",
+    "hunt_focus",
+    "review_severity_threshold",
+    "allowed_tools",
+    "budget_ceilings",
+    "forbidden_actions"
+  ],
+  "properties": {
+    "playbook_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$",
+      "description": "Stable identifier (kebab-case). Example: platform-dfir-hunt"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Semver tag or git commit SHA pinned at job enqueue time. Example: 1.2.0 or abc123def456"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "hunt_focus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_filters", "index_hints"],
+      "properties": {
+        "source_filters": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "enum": [
+              "detection_findings",
+              "evtx_events",
+              "edr_findings_2004",
+              "av_findings_2004",
+              "identity",
+              "network_summary"
+            ]
+          },
+          "description": "Logical data surfaces the playbook instructs the model to prioritize (tools still enforce allowlist)."
+        },
+        "index_hints": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "description": "Non-authoritative index hints for search_org (server still enforces org index allowlist)."
+        },
+        "severity_floor": {
+          "type": "string",
+          "enum": ["informational", "low", "medium", "high", "critical"],
+          "default": "medium",
+          "description": "Minimum detection finding severity to prioritize in narrative (not an authz boundary)."
+        }
+      }
+    },
+    "review_severity_threshold": {
+      "type": "string",
+      "enum": ["high", "critical"],
+      "description": "Leads at or above this severity enter human Needs review queue."
+    },
+    "allowed_tools": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "search_org",
+          "get_document",
+          "list_findings",
+          "get_finding",
+          "list_identities",
+          "get_identity",
+          "describe_capability",
+          "list_systems",
+          "get_system",
+          "get_host_overview",
+          "query_network",
+          "inspect_record",
+          "get_timeline_window",
+          "pivot_entity",
+          "search_text",
+          "search_evtx",
+          "get_evtx_event",
+          "list_filevault_metadata",
+          "lookup_filevault_by_script_block",
+          "lookup_virustotal_hash",
+          "summarize_network_activity",
+          "propose_lead",
+          "create_investigation_case",
+          "add_investigation_case_members",
+          "append_investigation_case_history",
+          "link_investigation_case_lead",
+          "link_investigation_case_triage_job",
+          "list_investigation_cases",
+          "get_investigation_case",
+          "propose_investigation_case_merge",
+          "decode_base64_blob",
+          "calculate_entropy",
+          "xor_bruteforce_search",
+          "scan_yara_signatures",
+          "emulate_shellcode_speakeasy",
+          "list_playbooks",
+          "get_playbook",
+          "search_prior_cases",
+          "request_artifact_collection",
+          "check_collection_status"
+        ]
+      },
+      "description": "Subset of platform allowlist; server validates intersection at runtime. Case write tools require org sub-policies. Malware analysis tools require malware-analysis dual flags (DEC-AI-035) and MUST NOT appear on MCP."
+    },
+    "budget_ceilings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_steps", "max_wall_clock_seconds", "max_propose_lead_per_job"],
+      "properties": {
+        "max_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "default": 40
+        },
+        "max_wall_clock_seconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 300,
+          "default": 300
+        },
+        "max_docs_fetched": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 100
+        },
+        "max_propose_lead_per_job": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 10
+        }
+      }
+    },
+    "forbidden_actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "shell_exec",
+          "parser_cli",
+          "evidence_acquire",
+          "evidence_mutate",
+          "rtr_isolate",
+          "outbound_ioc_enrichment",
+          "auto_accept_lead",
+          "index_es_findings",
+          "auto_enable_sigma",
+          "malware_detonation"
+        ]
+      },
+      "description": "Explicit prohibitions echoed in system prompt; must include all platform forbidden actions."
+    },
+    "system_prompt_addendum": {
+      "type": "string",
+      "maxLength": 8000,
+      "description": "Bounded natural-language hunt guidance. MUST NOT contain executable code, customer evidence, or hostnames from live tenants."
+    },
+    "hunt_steps": {
+      "type": "array",
+      "description": "Optional advisory Hunt steps. Injected for the pinned Playbook; the model may skip. Template tool_name MUST be a subset of this Playbook's allowed_tools (enforced at load, fail closed).",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "hypothesis",
+          "tool_call_template",
+          "pivot_conditions",
+          "citation_expectations"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "tool_call_template": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool_name"],
+            "properties": {
+              "tool_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "indices": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "filters": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "Advisory filter hints only. Not a new query dialect; server still compiles through the existing constrained search path."
+              },
+              "event_codes": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "maxLength": 16
+                }
+              }
+            }
+          },
+          "pivot_conditions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "citation_expectations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
+    "org_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": ["platform_default", "org_override"],
+          "default": "platform_default"
+        },
+        "organization_id": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Required when scope=org_override. Hint only; authz uses path org_id."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "class_uid": 1007,
+  "type_uid": 100799,
+  "activity_id": 99,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1672531200000,
+  "process": {
+    "name": "notepad.exe",
+    "file": {
+      "path": "\\Device\\HarddiskVolume3\\Windows\\System32\\notepad.exe"
+    }
+  },
+  "actor": {
+    "user": {
+      "uid": "S-1-5-21-111-222-333-1001"
+    }
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "srum": {
+      "srum_table": "network_connectivity",
+      "timestamp": "2023-01-01T00:00:00Z",
+      "app_id": 1,
+      "app_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\notepad.exe",
+      "user_id": 2,
+      "user_sid": "S-1-5-21-111-222-333-1001",
+      "interface_luid": 1689399632855040,
+      "l2_profile_id": 3,
+      "connected_time": 3600,
+      "connect_start_time": "2023-06-15T12:00:00Z",
+      "db_state": "dirty",
+      "source_path": "media/contoso/WS-01/SRUDB.dat"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil SRUM Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "@timestamp": "2023-01-01T00:00:00Z",
+  "type": "srum",
+  "case_name": "contoso",
+  "system_name": "WS-01"
+}

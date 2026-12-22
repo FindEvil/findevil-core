@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-investigation-case.schema.json",
+  "title": "InvestigationCase",
+  "description": "Org-scoped Investigation Case — durable breach workbench (Phase 4). Distinct from legacy Organization and ES tenant key case_name (DEC-AI-016). MUST NOT be indexed into Elasticsearch detection-findings indices.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "organization_id",
+    "title",
+    "summary",
+    "status",
+    "severity",
+    "source",
+    "created_by",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "organization_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Owning organization id. Cross-org access is FORBIDDEN."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "status": {
+      "type": "string",
+      "enum": ["open", "merged", "closed"]
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "critical"],
+      "description": "Analyst/agent seed severity; not a production detection severity."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["ai_created", "human_created"]
+    },
+    "merged_into_case_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Set when status=merged; points to surviving case."
+    },
+    "closed_by": {
+      "type": "integer",
+      "nullable": true
+    },
+    "closed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "close_reason": {
+      "type": "string",
+      "maxLength": 500,
+      "nullable": true
+    },
+    "conversation_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Set when created from copilot context."
+    },
+    "triage_job_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Set when created or primarily driven from a triage job."
+    },
+    "evidence_citations": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/CaseCitation" }
+    },
+    "identity_refs": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/CaseIdentityRef" }
+    },
+    "iocs": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "spec-schema-investigation-case-ioc.schema.json" }
+    },
+    "malware_families": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/MalwareFamilyAttribution" }
+    },
+    "linked_lead_ids": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "linked_triage_job_ids": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "history_entry_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Count of history entries; detail may be paginated via history API."
+    },
+    "created_by": {
+      "type": "integer"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "CaseCitation": {
+      "type": "object",
+      "description": "Evidence reference (finding, document, system, etc.). References only — no raw evidence mutation.",
+      "additionalProperties": false,
+      "required": ["type", "id", "organization_id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "finding",
+            "document",
+            "identity",
+            "system",
+            "detection_run",
+            "search_pivot",
+            "other"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "index": {
+          "type": "string",
+          "description": "Required when type=document."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "organization_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url_hint": {
+          "type": "string",
+          "description": "Optional relative UI path hint."
+        },
+        "event_code": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "EVTX Event ID (metadata.event_code) when type=document and index is EVTX."
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "EVTX channel / log name (e.g. Microsoft-Windows-PowerShell/Operational)."
+        },
+        "system_name": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Host/computer the artifact came from (device.name / EVTX Computer)."
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional event time surface for display."
+        },
+        "search_pivot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string", "maxLength": 2000 },
+            "indices": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string", "maxLength": 128 }
+            }
+          }
+        }
+      }
+    },
+    "CaseIdentityRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity_id", "organization_id", "citations"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Opaque member id on the case."
+        },
+        "identity_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "organization_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional role label (e.g. suspected compromised user)."
+        },
+        "sid": {
+          "type": "string",
+          "maxLength": 255,
+          "nullable": true,
+          "description": "Windows SID from OrganizationIdentity when known; omitted when unavailable."
+        },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/CaseCitation" }
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ai_added", "human_added", "merge_imported"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "MalwareFamilyAttribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "family_name", "citations", "created_at"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "family_name": {
+          "type": "string",
+          "description": "Free-text family/label only when supported by evidence. Agent MUST NOT invent.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/CaseCitation" }
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ai_added", "human_added", "merge_imported"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

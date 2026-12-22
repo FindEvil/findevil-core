@@ -1,0 +1,179 @@
+name: Disk images spike
+
+# #508 — NTFS reader proof, libyal imports on amd64/arm64, public-sample fetch.
+# Intentionally separate from sdd-validation.yml (shared gate; other PRs touch it).
+
+on:
+  pull_request:
+    paths:
+      - "docs/disk-images/**"
+      - "docs/roadmap/disk-images.md"
+      - "docs/parse-pipeline.md"
+      - "docs/parser-routing.md"
+      - "THIRD_PARTY_NOTICES.md"
+      - "scripts/disk-images/**"
+      - "requirements.txt"
+      - "backend/Dockerfile"
+      - "backend/processor/disk_images/**"
+      - ".github/workflows/disk-images-spike.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/disk-images/**"
+      - "docs/roadmap/disk-images.md"
+      - "docs/parse-pipeline.md"
+      - "docs/parser-routing.md"
+      - "THIRD_PARTY_NOTICES.md"
+      - "scripts/disk-images/**"
+      - "requirements.txt"
+      - "backend/Dockerfile"
+      - "backend/processor/disk_images/**"
+      - ".github/workflows/disk-images-spike.yml"
+
+concurrency:
+  group: disk-images-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  libyal-import:
+    name: pyewf/pyvhdi/pyvmdk import (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build only the Python deps stage from backend/Dockerfile (same pip install
+      # as the production image) so arm64 under QEMU does not rebuild Rust dumps.
+      - name: Build python-runtime-base for ${{ matrix.platform }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          target: python-runtime-base
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: true
+          tags: fe-python-deps:spike
+          cache-from: type=gha,scope=fe-python-deps-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=fe-python-deps-${{ matrix.platform }}
+
+      - name: Import pyewf, pyvhdi, pyvmdk
+        run: |
+          set -euo pipefail
+          docker run --rm fe-python-deps:spike python -c "
+          import pyewf, pyvhdi, pyvmdk
+          print('pyewf', pyewf.get_version())
+          print('pyvhdi', pyvhdi.get_version())
+          print('pyvmdk', pyvmdk.get_version())
+          print('dfir_ntfs ok')
+          import dfir_ntfs
+          print(dfir_ntfs.__file__)
+          "
+
+  samples-and-ntfs-proof:
+    name: Fetch samples + NTFS stream proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DISK_IMAGES_CACHE: ${{ github.workspace }}/.cache/disk-images
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install image tools (ewfacquire, qemu-img, mkntfs, ntfscp)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            ewf-tools qemu-utils ntfs-3g
+          command -v ewfacquire
+          command -v qemu-img
+          command -v mkntfs
+          command -v ntfscp
+          ewfacquire -V | head -1
+          qemu-img --version | head -1
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dfir-ntfs (spike reader)
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade 'pip>=26.1'
+          python -m pip install --uploaded-prior-to=P5D \
+            'dfir-ntfs @ git+https://github.com/msuhanov/dfir_ntfs.git@1.1.20'
+
+      - name: Cache disk-image samples
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.DISK_IMAGES_CACHE }}
+          key: disk-images-${{ hashFiles('docs/disk-images/samples/manifest.json') }}
+
+      - name: Fetch public sample and derive formats
+        run: |
+          set -euo pipefail
+          python scripts/disk-images/fetch_samples.py --cache-dir "${DISK_IMAGES_CACHE}"
+          test -f "${DISK_IMAGES_CACHE}/hashes.json"
+          python -c "
+          import json, pathlib
+          h = json.loads(pathlib.Path('${DISK_IMAGES_CACHE}/hashes.json').read_text())
+          required = [
+            'msuhanov-ntfs-lastaccess/ntfs-lastaccess.raw.gz',
+            'msuhanov-ntfs-lastaccess/ntfs-lastaccess.raw',
+            'derived-from-public/public.E01',
+            'derived-from-public/public.vhd',
+            'derived-from-public/public.vhdx',
+            'derived-from-public/public.vmdk',
+            'derived-from-public/public.split.00.raw',
+            'derived-from-public/public.split.01.raw',
+            'synthetic-tiny-ntfs/synthetic.raw',
+            'derived-from-synthetic/synthetic.E01',
+            'derived-from-synthetic/synthetic.vhd',
+            'derived-from-synthetic/synthetic.vhdx',
+            'derived-from-synthetic/synthetic.vmdk',
+            'derived-from-synthetic/multi.E01',
+            'derived-from-synthetic/split.vmdk',
+          ]
+          missing = [k for k in required if k not in h]
+          assert not missing, missing
+          print('hashes recorded:', len(h))
+          "
+
+      - name: Prove dfir-ntfs $MFT + folder walk from stream
+        run: |
+          set -euo pipefail
+          python scripts/disk-images/prove_ntfs_reader.py --cache-dir "${DISK_IMAGES_CACHE}"
+
+      - name: Install backend dependencies for reader tests
+        run: |
+          set -euo pipefail
+          python -m pip install --uploaded-prior-to=P5D -r requirements.txt
+
+      - name: Disk image reader, partition, and listing tests
+        working-directory: backend
+        env:
+          DJANGO_USE_SQLITE_TESTS: "1"
+        run: |
+          set -euo pipefail
+          python manage.py test \
+            processor.disk_images.test_readers \
+            processor.disk_images.test_partitions \
+            processor.disk_images.test_listing \
+            processor.disk_images.test_metadata \
+            -v2
+

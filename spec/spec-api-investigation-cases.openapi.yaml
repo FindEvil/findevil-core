@@ -1,0 +1,1305 @@
+openapi: 3.0.3
+info:
+  title: Investigation Cases API
+  version: 1.0.0
+  description: |
+    Phase 4 org-scoped **Investigation Case** objects: durable breach workbench tracking
+    evidence references, identity links, typed IOCs, optional malware-family attributions,
+    investigation history, and links to leads / triage jobs / reports.
+
+    **Naming (DEC-AI-016):** **Investigation Case** is distinct from legacy **Organization**
+    (product "case") and Elasticsearch tenant key **`case_name`**. API paths use
+    `investigation-cases`; never overload `case_name` for authorization or identity.
+
+    Architecture: [spec-architecture-investigation-ai.md](spec-architecture-investigation-ai.md)
+    UI: [spec-design-investigation-cases-ui.md](spec-design-investigation-cases-ui.md)
+    Case body schema: [spec-schema-investigation-case.schema.json](spec-schema-investigation-case.schema.json)
+    Agent write tools: [spec-api-investigation-assistant.openapi.yaml](spec-api-investigation-assistant.openapi.yaml)
+    MCP (read-only): [spec-tool-investigation-mcp.md](spec-tool-investigation-mcp.md)
+
+    **Authentication:** JWT Bearer or Django session (`IsAuthenticated`).
+    **Authorization:** `check_org_access` plus the same dual feature flags as Phase 1–3:
+    - global `investigation_ai_global_enabled`
+    - per-org `organization.investigation_ai_enabled`
+    Both MUST be true or endpoints return 403 `investigation_ai_disabled`.
+    No separate `investigation_cases_enabled` flag (DEC-AI-022).
+
+    **Tenant isolation:** All cases are scoped by `organization_id` on the path. Cross-org
+    read/write/merge is FORBIDDEN (403/404). Aligns with
+    spec-infrastructure-pilot-tenant-isolation.md (REQ-TEN-008).
+
+    **Security (cases ≠ detections):**
+    - Cases MUST be stored in Postgres only.
+    - Implementations MUST NOT index cases, IOCs, or history into Elasticsearch
+      detection-findings (or any production findings) indices.
+    - Agent MUST NOT perform host detonation, outbound public IOC enrichment,
+      mutate raw evidence, or auto-accept leads via case APIs.
+    - Sandboxed Speakeasy malware **config** evidence + typed IOCs MAY be attached when
+      Investigation malware-analysis packaging succeeds (see
+      spec-architecture-agentic-malware-analysis.md §4.9). Config members SHOULD cite
+      tool traces; `content_type` / evidence metadata MAY use `malware_config`.
+    - Merge across organizations is FORBIDDEN.
+
+    **Retention:** Cases and members follow Investigation AI **90-day** retention (same as
+    conversations and triage jobs).
+
+    **Merge policy (DEC-AI-021):** Agent may **propose** merge; **human MUST confirm** via
+    `POST .../merge-proposals/{id}/confirm/`. No auto-merge in Phase 4.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: InvestigationCases
+    description: Org-scoped Investigation Case CRUD and lifecycle
+  - name: InvestigationCaseMembers
+    description: Evidence, identity, IOC, and malware-family members
+  - name: InvestigationCaseHistory
+    description: Summarized investigation history entries
+  - name: InvestigationCaseMerge
+    description: Merge proposals and human confirmation
+  - name: InvestigationCaseLinks
+    description: Links to leads and triage jobs
+
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+
+paths:
+  /organizations/{org_id}/investigation-cases/:
+    get:
+      tags: [InvestigationCases]
+      summary: List Investigation Cases for an organization
+      operationId: listInvestigationCases
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CaseStatus"
+        - name: severity
+          in: query
+          schema:
+            $ref: "#/components/schemas/CaseSeverity"
+        - name: source
+          in: query
+          schema:
+            $ref: "#/components/schemas/CaseSource"
+        - name: linked_lead_id
+          in: query
+          schema:
+            type: string
+          description: Filter cases linked to a lead id
+        - name: linked_triage_job_id
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated case list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaseListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [InvestigationCases]
+      summary: Create an Investigation Case (human)
+      description: |
+        Creates a case with `source=human_created` and `status=open`.
+        Agent create uses tool `create_investigation_case` (same shape).
+      operationId: createInvestigationCase
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaseCreateRequest"
+            examples:
+              seeded:
+                value:
+                  title: "Suspected credential theft on WS-01"
+                  summary: "Multiple suspicious logons and encoded PowerShell on WS-01."
+                  severity: high
+                  evidence_citations:
+                    - type: finding
+                      id: "find_1"
+                      organization_id: 6
+                      label: "Suspicious PowerShell"
+                    - type: system
+                      id: "42"
+                      organization_id: 6
+                      label: "WS-01"
+      responses:
+        "201":
+          description: Case created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/:
+    get:
+      tags: [InvestigationCases]
+      summary: Get Investigation Case detail
+      description: |
+        Returns full case with members. When `status=merged`, body includes
+        `merged_into_case_id` and SHOULD include a `redirect` hint for UI.
+      operationId: getInvestigationCase
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      responses:
+        "200":
+          description: Case detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [InvestigationCases]
+      summary: Update mutable case fields
+      description: |
+        Allowed when `status=open`. Updates to `merged` or `closed` cases return
+        409 `case_already_terminal` except for idempotent close on already-closed.
+        Does not add members — use member endpoints or agent tools.
+      operationId: updateInvestigationCase
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaseUpdateRequest"
+      responses:
+        "200":
+          description: Case updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [InvestigationCases]
+      summary: Permanently delete an Investigation Case
+      description: |
+        Hard-deletes the case and its history entries (Postgres only — never mutates
+        Elasticsearch evidence). Also removes merge proposals that reference this case
+        as survivor or merged member. Does **not** delete linked leads, triage jobs,
+        or forensic documents. Allowed for any status (`open`, `closed`, `merged`).
+        **Not idempotent:** subsequent DELETE returns 404.
+      operationId: deleteInvestigationCase
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      responses:
+        "204":
+          description: Case deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/close/:
+    post:
+      tags: [InvestigationCases]
+      summary: Close an open Investigation Case
+      description: |
+        Transitions `open` → `closed`. **Idempotency:** If already `closed`, return 200
+        with the same resource. If `merged`, return 409 `invalid_state_transition`.
+      operationId: closeInvestigationCase
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaseCloseRequest"
+      responses:
+        "200":
+          description: Case closed (or already closed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/evidence-citations/:
+    post:
+      tags: [InvestigationCaseMembers]
+      summary: Add evidence citations to a case
+      operationId: addCaseEvidenceCitations
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddEvidenceCitationsRequest"
+      responses:
+        "200":
+          description: Citations added (deduped server-side)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/identity-refs/:
+    post:
+      tags: [InvestigationCaseMembers]
+      summary: Add identity references to a case
+      operationId: addCaseIdentityRefs
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddIdentityRefsRequest"
+      responses:
+        "200":
+          description: Identity refs added (deduped by identity_id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/iocs/:
+    post:
+      tags: [InvestigationCaseMembers]
+      summary: Add typed IOCs to a case
+      description: |
+        Server dedupes by `(ioc_type, normalized_value)`. Each IOC MUST include at least
+        one citation. Duplicate adds return 200 with unchanged case (idempotent member add).
+      operationId: addCaseIocs
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddIocsRequest"
+      responses:
+        "200":
+          description: IOCs added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/malware-families/:
+    post:
+      tags: [InvestigationCaseMembers]
+      summary: Add malware-family attribution to a case
+      description: |
+        Free-text `family_name` with required citations. Agent MUST NOT invent families
+        without evidence. Implementations MUST NOT decode or execute malware samples.
+      operationId: addCaseMalwareFamilies
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddMalwareFamiliesRequest"
+      responses:
+        "200":
+          description: Attributions added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/history/:
+    get:
+      tags: [InvestigationCaseHistory]
+      summary: List investigation history entries (newest or oldest first)
+      operationId: listCaseHistory
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        "200":
+          description: Paginated history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaseHistoryListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [InvestigationCaseHistory]
+      summary: Append a history entry (human)
+      description: |
+        Agent append uses tool `append_investigation_case_history`. Entries are summarized
+        narrative + optional trace pointers — not full tool trace dumps (DEC-AI-020).
+      operationId: appendCaseHistory
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppendHistoryRequest"
+      responses:
+        "201":
+          description: History entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaseHistoryEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/links/leads/{lead_id}/:
+    post:
+      tags: [InvestigationCaseLinks]
+      summary: Link a lead to a case
+      description: |
+        Lead MUST belong to the same organization. Idempotent when already linked.
+        Agent may link when severity/confidence warrants (DEC-AI-019); not required for
+        every proposed lead.
+      operationId: linkCaseLead
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+        - $ref: "#/components/parameters/LeadId"
+      responses:
+        "200":
+          description: Lead linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/{case_id}/links/triage-jobs/{job_id}/:
+    post:
+      tags: [InvestigationCaseLinks]
+      summary: Link a triage job (Investigation Run) to a case
+      operationId: linkCaseTriageJob
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/CaseId"
+        - $ref: "#/components/parameters/TriageJobId"
+      responses:
+        "200":
+          description: Triage job linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvestigationCase"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/merge-proposals/:
+    get:
+      tags: [InvestigationCaseMerge]
+      summary: List merge proposals for the organization
+      operationId: listCaseMergeProposals
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/MergeProposalStatus"
+      responses:
+        "200":
+          description: Paginated merge proposals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeProposalListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [InvestigationCaseMerge]
+      summary: Propose merging cases (human)
+      description: |
+        Agent propose uses tool `propose_investigation_case_merge`. Human MUST confirm
+        before merge executes. All case ids MUST belong to `org_id`. Cross-org ids → 404.
+      operationId: proposeCaseMerge
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeProposalCreateRequest"
+      responses:
+        "201":
+          description: Merge proposal created (`status=proposed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeProposal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/merge-proposals/{proposal_id}/confirm/:
+    post:
+      tags: [InvestigationCaseMerge]
+      summary: Confirm a merge proposal (human only)
+      description: |
+        Executes merge: survivor remains `open` (or preserves prior status if survivor
+        was closed — implementers SHOULD reject merging into closed survivor with 409);
+        merged cases → `status=merged` with `merged_into_case_id=survivor_case_id`.
+        Union members with dedupe rules in architecture §4.9. Append merge audit history
+        on survivor. **Idempotency:** If already `confirmed`, return 200 with result.
+      operationId: confirmCaseMergeProposal
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ProposalId"
+      responses:
+        "200":
+          description: Merge completed (or already confirmed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeConfirmResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-cases/merge-proposals/{proposal_id}/dismiss/:
+    post:
+      tags: [InvestigationCaseMerge]
+      summary: Dismiss a merge proposal
+      operationId: dismissCaseMergeProposal
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ProposalId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeDismissRequest"
+      responses:
+        "200":
+          description: Proposal dismissed (or already dismissed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeProposal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Organization id (legacy product case — NOT an Investigation Case id)
+    CaseId:
+      name: case_id
+      in: path
+      required: true
+      schema:
+        type: string
+    LeadId:
+      name: lead_id
+      in: path
+      required: true
+      schema:
+        type: string
+    TriageJobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+    ProposalId:
+      name: proposal_id
+      in: path
+      required: true
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InvestigationAiDisabled:
+      description: Feature flag gate failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            disabled:
+              value:
+                code: investigation_ai_disabled
+                detail: Investigation AI is not enabled for this organization.
+            org_forbidden:
+              value:
+                code: organization_forbidden
+                detail: You do not have access to this organization.
+    NotFound:
+      description: Organization or resource not found (cross-org id treated as not found)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadRequest:
+      description: Invalid request body
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Illegal lifecycle transition or terminal case
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            terminal:
+              value:
+                code: case_already_terminal
+                detail: Merged cases cannot be updated.
+            invalid_transition:
+              value:
+                code: invalid_state_transition
+                detail: Cannot close a merged case.
+            merge_invalid:
+              value:
+                code: merge_invalid
+                detail: Survivor case must be open and in the same organization.
+
+  schemas:
+    Error:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+          description: |
+            Stable codes include: investigation_ai_disabled, organization_forbidden,
+            validation_error, not_found, invalid_state_transition, case_already_terminal,
+            merge_invalid, duplicate_member, ioc_missing_citation,
+            malware_family_missing_citation, merge_cross_org_forbidden.
+        detail:
+          type: string
+
+    CaseStatus:
+      type: string
+      enum: [open, merged, closed]
+
+    CaseSeverity:
+      type: string
+      enum: [low, medium, high, critical]
+
+    CaseSource:
+      type: string
+      enum: [ai_created, human_created]
+
+    MergeProposalStatus:
+      type: string
+      enum: [proposed, confirmed, dismissed]
+
+    CaseCitation:
+      type: object
+      required: [type, id, organization_id]
+      properties:
+        type:
+          type: string
+          enum: [finding, document, identity, system, detection_run, search_pivot, other]
+        id:
+          type: string
+        index:
+          type: string
+        label:
+          type: string
+        organization_id:
+          type: integer
+        url_hint:
+          type: string
+        event_code:
+          type: string
+          description: EVTX Event ID when known
+        channel:
+          type: string
+          description: EVTX channel / log name when known
+        system_name:
+          type: string
+          description: Host/computer the artifact came from
+        time:
+          type: string
+          description: Optional event time for display
+        search_pivot:
+          type: object
+          required: [query]
+          properties:
+            query:
+              type: string
+              maxLength: 2000
+            indices:
+              type: array
+              maxItems: 20
+              items:
+                type: string
+
+    CaseIdentityRefInput:
+      type: object
+      required: [identity_id, citations]
+      properties:
+        identity_id:
+          type: integer
+        label:
+          type: string
+          maxLength: 200
+        sid:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: Optional Windows SID; server may backfill from OrganizationIdentity.
+        citations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+
+    IocInput:
+      type: object
+      required: [ioc_type, value, citations]
+      properties:
+        ioc_type:
+          type: string
+          enum: [ip, domain, sha256, sha1, md5, username, hostname, url, email]
+        value:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        label:
+          type: string
+          maxLength: 200
+        citations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+        first_seen_at:
+          type: string
+          format: date-time
+
+    MalwareFamilyInput:
+      type: object
+      required: [family_name, citations]
+      properties:
+        family_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        citations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+
+    CaseCreateRequest:
+      type: object
+      required: [title, summary, severity]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        severity:
+          $ref: "#/components/schemas/CaseSeverity"
+        evidence_citations:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+        identity_refs:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CaseIdentityRefInput"
+        iocs:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/IocInput"
+        malware_families:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/MalwareFamilyInput"
+        linked_lead_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        linked_triage_job_ids:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+        initial_history:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/AppendHistoryRequest"
+
+    CaseUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        severity:
+          $ref: "#/components/schemas/CaseSeverity"
+
+    CaseCloseRequest:
+      type: object
+      properties:
+        close_reason:
+          type: string
+          maxLength: 500
+
+    AddEvidenceCitationsRequest:
+      type: object
+      required: [citations]
+      properties:
+        citations:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+
+    AddIdentityRefsRequest:
+      type: object
+      required: [identity_refs]
+      properties:
+        identity_refs:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CaseIdentityRefInput"
+
+    AddIocsRequest:
+      type: object
+      required: [iocs]
+      properties:
+        iocs:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/IocInput"
+
+    AddMalwareFamiliesRequest:
+      type: object
+      required: [malware_families]
+      properties:
+        malware_families:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/MalwareFamilyInput"
+
+    AppendHistoryRequest:
+      type: object
+      required: [entry_type, summary]
+      properties:
+        entry_type:
+          type: string
+          enum: [hypothesis, pivot, finding_review, tool_summary, conclusion, merge_note, human_note]
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        citations:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+        conversation_id:
+          type: string
+        triage_job_id:
+          type: string
+        trace_pointer:
+          type: object
+          properties:
+            source:
+              type: string
+              enum: [conversation_trace, triage_job_trace]
+            event_index:
+              type: integer
+              minimum: 0
+            tool_call_id:
+              type: string
+
+    MergeProposalCreateRequest:
+      type: object
+      required: [survivor_case_id, merged_case_ids]
+      properties:
+        survivor_case_id:
+          type: string
+        merged_case_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+        rationale:
+          type: string
+          maxLength: 4000
+
+    MergeDismissRequest:
+      type: object
+      properties:
+        dismiss_reason:
+          type: string
+          maxLength: 500
+
+    InvestigationCase:
+      type: object
+      description: |
+        Conforms to spec-schema-investigation-case.schema.json. Example uses synthetic placeholders only.
+      required:
+        - id
+        - organization_id
+        - title
+        - summary
+        - status
+        - severity
+        - source
+        - evidence_citations
+        - identity_refs
+        - iocs
+        - malware_families
+        - linked_lead_ids
+        - linked_triage_job_ids
+        - history_entry_count
+        - created_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+        organization_id:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        status:
+          $ref: "#/components/schemas/CaseStatus"
+        severity:
+          $ref: "#/components/schemas/CaseSeverity"
+        source:
+          $ref: "#/components/schemas/CaseSource"
+        merged_into_case_id:
+          type: string
+          nullable: true
+        closed_by:
+          type: integer
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_reason:
+          type: string
+          nullable: true
+        conversation_id:
+          type: string
+          nullable: true
+        triage_job_id:
+          type: string
+          nullable: true
+        evidence_citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+        identity_refs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        iocs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        malware_families:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        linked_lead_ids:
+          type: array
+          items:
+            type: string
+        linked_triage_job_ids:
+          type: array
+          items:
+            type: string
+        history_entry_count:
+          type: integer
+        created_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CaseHistoryEntry:
+      type: object
+      description: Conforms to spec-schema-investigation-case-history-entry.schema.json
+      required: [id, sequence, entry_type, summary, actor, created_at]
+      properties:
+        id:
+          type: string
+        sequence:
+          type: integer
+        entry_type:
+          type: string
+        summary:
+          type: string
+        actor:
+          type: string
+          enum: [agent, human]
+        created_by:
+          type: integer
+          nullable: true
+        conversation_id:
+          type: string
+          nullable: true
+        triage_job_id:
+          type: string
+          nullable: true
+        trace_pointer:
+          type: object
+          nullable: true
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCitation"
+        created_at:
+          type: string
+          format: date-time
+
+    MergeProposal:
+      type: object
+      description: Conforms to spec-schema-investigation-case-merge-request.schema.json
+      required:
+        - id
+        - organization_id
+        - survivor_case_id
+        - merged_case_ids
+        - status
+        - proposed_by
+        - created_at
+      properties:
+        id:
+          type: string
+        organization_id:
+          type: integer
+        survivor_case_id:
+          type: string
+        merged_case_ids:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: "#/components/schemas/MergeProposalStatus"
+        rationale:
+          type: string
+        overlap_summary:
+          type: object
+          nullable: true
+        proposed_by:
+          type: string
+          enum: [agent, human]
+        proposed_by_user_id:
+          type: integer
+          nullable: true
+        conversation_id:
+          type: string
+          nullable: true
+        triage_job_id:
+          type: string
+          nullable: true
+        confirmed_by:
+          type: integer
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        dismissed_by:
+          type: integer
+          nullable: true
+        dismissed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    MergeConfirmResponse:
+      type: object
+      required: [proposal, survivor_case]
+      properties:
+        proposal:
+          $ref: "#/components/schemas/MergeProposal"
+        survivor_case:
+          $ref: "#/components/schemas/InvestigationCase"
+        merged_case_ids:
+          type: array
+          items:
+            type: string
+          description: Ids that transitioned to status=merged
+
+    CaseListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvestigationCase"
+
+    CaseHistoryListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseHistoryEntry"
+
+    MergeProposalListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/MergeProposal"

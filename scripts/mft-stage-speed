@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Public-sample stage-split MFT speed check (#437 / parent #432).
+# Content-free MiB/s for rust_only / pipe / full_dry @ 1,2,4.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:$PYTHONPATH}"
+export DJANGO_USE_SQLITE_TESTS="${DJANGO_USE_SQLITE_TESTS:-1}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-file_processor.settings}"
+cd "${ROOT}"
+# Prefer a local FE release build when FE_MFT_PATH is unset.
+if [[ -z "${FE_MFT_PATH:-}" && -x "${ROOT}/experiments/rust-parsers/target/release/fe-mft" ]]; then
+  export FE_MFT_PATH="${ROOT}/experiments/rust-parsers/target/release/fe-mft"
+  export TESTBED_FE_MFT_PATH="${FE_MFT_PATH}"
+fi
+exec python3 -m processor.testbed.mft_stage_speed "$@"

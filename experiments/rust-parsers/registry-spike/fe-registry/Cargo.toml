@@ -1,0 +1,19 @@
+[package]
+name = "fe-registry"
+version = "0.1.0"
+edition = "2021"
+description = "Clean-room Windows registry hive reader spike for Find Evil"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+thiserror = "1"
+
+[dev-dependencies]
+proptest = "1"
+
+[[bin]]
+name = "fe-registry"
+path = "src/bin/fe-registry.rs"

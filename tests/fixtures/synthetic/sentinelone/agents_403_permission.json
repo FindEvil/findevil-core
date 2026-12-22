@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": 4030010,
+      "detail": "The user is not authorized to perform this action: view agents.",
+      "title": "Forbidden"
+    }
+  ]
+}

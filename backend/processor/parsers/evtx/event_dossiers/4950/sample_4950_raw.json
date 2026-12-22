@@ -1,0 +1,25 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "WS-01.contoso.com",
+      "EventID": 4950,
+      "EventRecordID": 2204,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:43:00.000000Z"
+        }
+      }
+    },
+    "EventData": {
+      "ProfileChanged": "Domain",
+      "SettingType": "EnableFirewall",
+      "SettingValueFlag": "1"
+    }
+  }
+}

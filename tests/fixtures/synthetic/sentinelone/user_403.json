@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": 4030010,
+      "detail": "User is not authorized to access this resource",
+      "title": "Forbidden"
+    }
+  ]
+}

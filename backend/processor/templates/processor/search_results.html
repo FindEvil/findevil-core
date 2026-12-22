@@ -1,0 +1,58 @@
+{% block content %}
+{% if error %}
+    <p>Error: {{ error }}</p>
+{% else %}
+    <form method="get" action="">
+        <table style="border-collapse: collapse; width: 100%;">
+            <tr style="background-color: #f2f2f2;">
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Record</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Flags</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Size (bytes)</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Created</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Modified</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Accessed</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Name</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Name_second</th>
+            </tr>
+            <tr>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="record" placeholder="Search Record" style="width: 100%;">
+                </th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="flags" placeholder="Search Flags" style="width: 100%;">
+                </th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="size" placeholder="Search Size" style="width: 100%;">
+                </th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="created" placeholder="Search Created" style="width: 100%;">
+                </th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="modified" placeholder="Search Modified" style="width: 100%;">
+                </th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="accessed" placeholder="Search Accessed" style="width: 100%;">
+                </th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">
+                    <input type="text" name="name" placeholder="Search Name" style="width: 100%;">
+                </th>
+            </tr>
+            {% for hit in results %}
+                <tr>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.header.record_number }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.header.flags }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.attributes.1.data.logical_size }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.attributes.1.data.created }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.attributes.1.data.modified }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.attributes.1.data.accessed }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.attributes.1.data.name }}</td>
+                    <td style="border: 1px solid #ddd; padding: 8px;">{{ hit.attributes.2.data.name }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" style="border: 1px solid #ddd; padding: 8px;">No results found.</td></tr>
+            {% endfor %}
+        </table>
+        <button type="submit" style="margin-top: 10px;">Search</button>
+    </form>
+{% endif %}
+{% endblock %}

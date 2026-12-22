@@ -1,0 +1,828 @@
+# Usage:
+#   Local dev:
+#     COMPOSE_PROFILES=dev docker compose -f docker-compose.yml -f docker-compose.dev-host-ports.yml up --build
+#     # or: COMPOSE_FILE=docker-compose.yml:docker-compose.dev-host-ports.yml in .env
+#   Public demo / prod-style:
+#     COMPOSE_PROFILES=prod docker compose --env-file .env up --build -d
+#
+# Dev: use docker-compose.dev-host-ports.yml so Redis/Elasticsearch are reachable on
+# localhost (see docs/docker.md). Prod: Redis/ES have no host ports; nginx binds loopback only.
+#
+# Optional: set COMPOSE_PROFILES=dev in .env
+# ARM (e.g. OCI Ampere): scripts/install.sh writes TARGETARCH=arm64 into .env for image builds.
+# Elasticsearch uses the multi-arch manifest (no platform pin) so arm64 hosts never silently pull amd64 ES.
+#
+# See docs/docker.md and docs/cloudflare-access.md
+#
+# Local parser testbed (private corpus, network disabled):
+#   export TESTBED_CORPUS="$HOME/Documents/fe-artifact-library"
+#   ./scripts/testbed
+#   # or: docker compose -f docker-compose.yml -f docker-compose.testbed.yml --profile testbed run --rm --no-deps testbed
+#   See docs/testbed/README.md
+#
+# If host ports 6379 / 9200 / 5432 are already in use (e.g. local Redis), set in `.env`:
+#   REDIS_HOST_PORT=16379
+#   ELASTICSEARCH_HOST_PORT=19200
+#   POSTGRES_HOST_PORT=15432
+
+name: findevil
+
+x-postgres-env: &postgres_env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB:-findevil}
+  POSTGRES_USER: ${POSTGRES_USER:-findevil}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+  DATABASE_URL: ${DATABASE_URL:-}
+  CONN_MAX_AGE: "60"
+
+x-backend-env: &backend_env
+  <<: *postgres_env
+  DEBUG: "True"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-dev-only}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+  ALLOWED_HOSTS: localhost,127.0.0.1,backend,backend-dev
+  CORS_ALLOW_ALL_ORIGINS: "True"
+
+# Pilot canonical evidence in object storage; Celery uses ephemeral scratch (not backend_media).
+# Includes postgres env (YAML allows only one <<: merge per mapping).
+x-pilot-storage-env: &pilot_storage_env
+  <<: *postgres_env
+  INGEST_SCRATCH_ROOT: ${INGEST_SCRATCH_ROOT:-/tmp/fe-ingest}
+  PLATFORM_STORAGE_PROVIDER: ${PLATFORM_STORAGE_PROVIDER:-}
+  PLATFORM_STORAGE_BUCKET: ${PLATFORM_STORAGE_BUCKET:-}
+  PLATFORM_STORAGE_REGION: ${PLATFORM_STORAGE_REGION:-}
+  PLATFORM_STORAGE_ACCESS_KEY_ID: ${PLATFORM_STORAGE_ACCESS_KEY_ID:-}
+  PLATFORM_STORAGE_SECRET_ACCESS_KEY: ${PLATFORM_STORAGE_SECRET_ACCESS_KEY:-}
+  PLATFORM_STORAGE_ENDPOINT_URL: ${PLATFORM_STORAGE_ENDPOINT_URL:-}
+
+x-backend-env-dev: &backend_env_dev
+  <<: *pilot_storage_env
+  DEBUG: "True"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-dev-only}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+  ALLOWED_HOSTS: localhost,127.0.0.1,backend,backend-dev
+  CORS_ALLOW_ALL_ORIGINS: "True"
+  DETECTION_AUTORUN_MAX_CONCURRENCY: ${DETECTION_AUTORUN_MAX_CONCURRENCY:-2}
+  # Investigation AI → Ollama on the Docker host (not inside the compose network)
+  LLM_ENVIRONMENT: ${LLM_ENVIRONMENT:-local}
+  INVESTIGATION_AI_GLOBAL_ENABLED: ${INVESTIGATION_AI_GLOBAL_ENABLED:-1}
+  INVESTIGATION_AI_MODEL: ${INVESTIGATION_AI_MODEL:-qwen2.5:14b}
+  INVESTIGATION_AI_BASE_URL: ${INVESTIGATION_AI_BASE_URL:-http://host.docker.internal:11434/v1}
+  INVESTIGATION_AI_API_KEY: ${INVESTIGATION_AI_API_KEY:-ollama}
+  SPEAKEASY_SANDBOX_URL: ${SPEAKEASY_SANDBOX_URL:-http://speakeasy-sandbox:8080}
+  INVESTIGATION_MALWARE_ANALYSIS_ENABLED: ${INVESTIGATION_MALWARE_ANALYSIS_ENABLED:-1}
+  # Read at container start. 1 shows the demo banner. Default off for pilot.
+  FE_SMALL: ${FE_SMALL:-0}
+  # Optional crash reporting (Sentry / GlitchTip). Empty = completely off.
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+  SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+  GIT_SHA: ${GIT_SHA:-}
+  # Velociraptor: allow LAN / host.docker.internal on local compose (hosted default is true).
+  VELOCIRAPTOR_BLOCK_PRIVATE_NETWORKS: ${VELOCIRAPTOR_BLOCK_PRIVATE_NETWORKS:-false}
+
+# Hardened defaults for COMPOSE_PROFILES=prod — override via .env (see .env.example).
+x-backend-env-prod: &backend_env_prod
+  <<: *pilot_storage_env
+  DEBUG: "False"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+  INTEGRATION_CREDENTIALS_KEY: ${INTEGRATION_CREDENTIALS_KEY:-}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+  ALLOWED_HOSTS: ${PUBLIC_DEMO_HOSTS:-demo.example.com}
+  CORS_ALLOW_ALL_ORIGINS: "False"
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://demo.example.com}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-https://demo.example.com}
+  USE_CLOUDFLARE_PROXY: ${USE_CLOUDFLARE_PROXY:-true}
+  SESSION_COOKIE_SECURE: "true"
+  SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-31536000}
+  # Investigation AI — off by default in prod; point BASE_URL at your platform LLM gateway
+  LLM_ENVIRONMENT: ${LLM_ENVIRONMENT:-production}
+  INVESTIGATION_AI_GLOBAL_ENABLED: ${INVESTIGATION_AI_GLOBAL_ENABLED:-0}
+  INVESTIGATION_AI_MODEL: ${INVESTIGATION_AI_MODEL:-}
+  INVESTIGATION_AI_BASE_URL: ${INVESTIGATION_AI_BASE_URL:-}
+  INVESTIGATION_AI_API_KEY: ${INVESTIGATION_AI_API_KEY:-}
+  SPEAKEASY_SANDBOX_URL: ${SPEAKEASY_SANDBOX_URL:-http://speakeasy-sandbox:8080}
+  INVESTIGATION_MALWARE_ANALYSIS_ENABLED: ${INVESTIGATION_MALWARE_ANALYSIS_ENABLED:-1}
+  # Read at container start. 1 shows the demo banner. Default off for pilot.
+  FE_SMALL: ${FE_SMALL:-0}
+  # Optional crash reporting (Sentry / GlitchTip). Empty = completely off.
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+  SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+  GIT_SHA: ${GIT_SHA:-}
+  # Hosted/prod: refuse private ranges unless explicitly overridden.
+  VELOCIRAPTOR_BLOCK_PRIVATE_NETWORKS: ${VELOCIRAPTOR_BLOCK_PRIVATE_NETWORKS:-true}
+  # Multi-worker ASGI serving (#720 T7): WEB_CONCURRENCY workers + Celery workers
+  # (with CONN_MAX_AGE=0) stay well within Postgres max_connections=200.
+  WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+  # Enterprise Google SSO (#659) — off by default; set on aws-prod host env when ready.
+  AUTH_SSO_ENABLED: ${AUTH_SSO_ENABLED:-false}
+  AUTH_GOOGLE_ENABLED: ${AUTH_GOOGLE_ENABLED:-false}
+  AUTH_PASSWORD_LOGIN_MODE: ${AUTH_PASSWORD_LOGIN_MODE:-all}
+  AUTH_SSO_SESSION_MAX_SECONDS: ${AUTH_SSO_SESSION_MAX_SECONDS:-43200}
+  AUTH_SSO_PUBLIC_BACKEND_URL: ${AUTH_SSO_PUBLIC_BACKEND_URL:-}
+  AUTH_SSO_FRONTEND_CALLBACK_URL: ${AUTH_SSO_FRONTEND_CALLBACK_URL:-}
+  AUTH_SSO_FRONTEND_NO_ACCESS_URL: ${AUTH_SSO_FRONTEND_NO_ACCESS_URL:-}
+  AUTH_GOOGLE_OIDC_CLIENT_ID: ${AUTH_GOOGLE_OIDC_CLIENT_ID:-}
+  AUTH_GOOGLE_OIDC_CLIENT_SECRET: ${AUTH_GOOGLE_OIDC_CLIENT_SECRET:-}
+  AUTH_GOOGLE_OIDC_REDIRECT_URI: ${AUTH_GOOGLE_OIDC_REDIRECT_URI:-}
+  AUTH_GOOGLE_OIDC_ISSUER: ${AUTH_GOOGLE_OIDC_ISSUER:-https://accounts.google.com}
+  AUTH_GOOGLE_OIDC_DISCOVERY_URL: ${AUTH_GOOGLE_OIDC_DISCOVERY_URL:-}
+  AUTH_GOOGLE_OIDC_ALLOWED_HD: ${AUTH_GOOGLE_OIDC_ALLOWED_HD:-}
+  AUTH_GOOGLE_OIDC_ALLOWED_EMAIL_DOMAIN: ${AUTH_GOOGLE_OIDC_ALLOWED_EMAIL_DOMAIN:-}
+
+x-logging-rotate: &logging_rotate
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-findevil}
+      POSTGRES_USER: ${POSTGRES_USER:-findevil}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    command: ["postgres", "-c", "max_connections=200"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    # No host ports by default — containers use redis:6379. For local dev host access,
+    # merge docker-compose.dev-host-ports.yml (see docs/docker.md).
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.2
+    restart: unless-stopped
+    logging: *logging_rotate
+    environment:
+      - discovery.type=single-node
+      # Default heap is 2g (about 6g container cap below). scripts/install.sh --small
+      # sets ES_JAVA_OPTS=-Xms1g -Xmx1g and ELASTICSEARCH_MEM_LIMIT=2g.
+      # That smaller size is demo-only. Do not use it for a real investigation.
+      - "ES_JAVA_OPTS=${ES_JAVA_OPTS:--Xms2g -Xmx2g}"
+      - xpack.security.enabled=false
+      - http.cors.enabled=true
+      - http.cors.allow-origin=http://localhost:3000,http://127.0.0.1:3000
+      - http.cors.allow-headers=X-Requested-With,X-Auth-Token,Content-Type,Content-Length,Authorization,x-elastic-client-meta
+      - http.cors.allow-credentials=true
+      # Small mode (install.sh --small) lowers the index buffer to 10% and the caches.
+      # Unset, these stay at the normal single-node values.
+      - thread_pool.write.queue_size=${ES_WRITE_QUEUE_SIZE:-1000}
+      - indices.memory.index_buffer_size=${ES_INDEX_BUFFER_SIZE:-20%}
+      - indices.queries.cache.size=${ES_QUERY_CACHE_SIZE:-10%}
+      - indices.fielddata.cache.size=${ES_FIELDDATA_CACHE_SIZE:-10%}
+      - bootstrap.memory_lock=true
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          memory: ${ELASTICSEARCH_MEM_LIMIT:-6g}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # Speakeasy emulation sidecar (no secrets, no host ports, internal DNS only).
+  speakeasy-sandbox:
+    restart: unless-stopped
+    logging: *logging_rotate
+    build:
+      context: ./backend/services/sandbox_speakeasy
+      dockerfile: Dockerfile
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 0.5
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  backend:
+    profiles: ["prod"]
+    restart: unless-stopped
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      <<: *backend_env_prod
+    expose:
+      - "8000"
+    volumes:
+      # backend_media: avatars and parser sidecars during transition; canonical evidence is object storage.
+      - backend_media:/app/media
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  backend-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    environment:
+      <<: *backend_env_dev
+      CONN_MAX_AGE: "0"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  celery:
+    profiles: ["prod"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q celery --concurrency=$${CELERY_WORKER_CONCURRENCY:-2}
+    environment:
+      <<: *backend_env_prod
+      CELERY_WORKER_CONCURRENCY: ${CELERY_WORKER_CONCURRENCY:-2}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      # backend_media: avatars and parser sidecars during transition; canonical evidence is object storage.
+      - backend_media:/app/media
+      - type: tmpfs
+        target: /tmp/fe-ingest
+        tmpfs:
+          size: 2147483648
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  celery-ingest:
+    profiles: ["prod"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    image: fe-celery
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q ingest --concurrency=$${INGEST_WORKER_CONCURRENCY:-1}
+    environment:
+      <<: *backend_env_prod
+      INGEST_WORKER_CONCURRENCY: ${INGEST_WORKER_CONCURRENCY:-1}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - backend_media:/app/media
+      # Disk-backed ingest scratch: large archives must not count against the
+      # container memory cgroup (tmpfs + mem_limit caused OOM SIGKILL / requeue loops).
+      - ingest_scratch:/tmp/fe-ingest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  celery-detections:
+    profiles: ["prod"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q detections --concurrency=$${DETECTION_WORKER_CONCURRENCY:-2}
+    environment:
+      <<: *backend_env_prod
+      DETECTION_WORKER_CONCURRENCY: ${DETECTION_WORKER_CONCURRENCY:-2}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - backend_media:/app/media
+      - type: tmpfs
+        target: /tmp/fe-ingest
+        tmpfs:
+          size: 2147483648
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  celery-ai-triage:
+    profiles: ["prod"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q ai-triage --concurrency=$${AI_TRIAGE_WORKER_CONCURRENCY:-1}
+    environment:
+      <<: *backend_env_prod
+      AI_TRIAGE_WORKER_CONCURRENCY: ${AI_TRIAGE_WORKER_CONCURRENCY:-1}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - backend_media:/app/media
+      - type: tmpfs
+        target: /tmp/fe-ingest
+        tmpfs:
+          size: 2147483648
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  celery-memory:
+    profiles: ["prod"]
+    restart: unless-stopped
+    mem_limit: ${MEMORY_WORKER_MEM_LIMIT:-8g}
+    stop_grace_period: 5m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/memory/Dockerfile.worker
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q memory --concurrency=1
+    environment:
+      <<: *backend_env_prod
+      MEMPROCFS_HOME: /opt/memprocfs
+      MEMORY_SCRATCH_ROOT: ${MEMORY_SCRATCH_ROOT:-/var/fe-memory-scratch}
+      MEMORY_TASK_SOFT_TIME_LIMIT: ${MEMORY_TASK_SOFT_TIME_LIMIT:-14400}
+      MEMORY_TASK_TIME_LIMIT: ${MEMORY_TASK_TIME_LIMIT:-14520}
+      MEMPROCFS_ONLINE_SYMBOLS: ${MEMPROCFS_ONLINE_SYMBOLS:-0}
+      MEMPROCFS_SYMBOL_CACHE_DIR: ${MEMPROCFS_SYMBOL_CACHE_DIR:-}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    volumes:
+      - backend_media:/app/media
+      - memory_scratch:/var/fe-memory-scratch
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  celery-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q celery --concurrency=$${CELERY_WORKER_CONCURRENCY:-2}
+    environment:
+      <<: *backend_env_dev
+      CELERY_WORKER_CONCURRENCY: ${CELERY_WORKER_CONCURRENCY:-2}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend-dev:
+        condition: service_started
+
+  celery-ingest-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    image: fe-celery-dev
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q ingest --concurrency=$${INGEST_WORKER_CONCURRENCY:-1}
+    environment:
+      <<: *backend_env_dev
+      INGEST_WORKER_CONCURRENCY: ${INGEST_WORKER_CONCURRENCY:-1}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend-dev:
+        condition: service_started
+
+  celery-detections-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q detections --concurrency=$${DETECTION_WORKER_CONCURRENCY:-2}
+    environment:
+      <<: *backend_env_dev
+      DETECTION_WORKER_CONCURRENCY: ${DETECTION_WORKER_CONCURRENCY:-2}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend-dev:
+        condition: service_started
+
+  celery-ai-triage-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_MEM_LIMIT:-2g}
+    stop_grace_period: 2m
+    logging: *logging_rotate
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q ai-triage --concurrency=$${AI_TRIAGE_WORKER_CONCURRENCY:-1}
+    environment:
+      <<: *backend_env_dev
+      AI_TRIAGE_WORKER_CONCURRENCY: ${AI_TRIAGE_WORKER_CONCURRENCY:-1}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A file_processor inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend-dev:
+        condition: service_started
+
+  celery-memory-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    mem_limit: ${MEMORY_WORKER_MEM_LIMIT:-8g}
+    stop_grace_period: 5m
+    logging: *logging_rotate
+    image: fe-memory-worker-dev
+    build:
+      context: .
+      dockerfile: backend/memory/Dockerfile.worker
+    command:
+      - sh
+      - -c
+      - celery -A file_processor worker --loglevel=info -Q memory --concurrency=1
+    environment:
+      <<: *backend_env_dev
+      MEMPROCFS_HOME: /opt/memprocfs
+      MEMORY_SCRATCH_ROOT: ${MEMORY_SCRATCH_ROOT:-/var/fe-memory-scratch}
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    volumes:
+      - ./backend:/app
+      - memory_scratch:/var/fe-memory-scratch
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend-dev:
+        condition: service_started
+
+  celery-beat:
+    profiles: ["prod"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_BEAT_MEM_LIMIT:-512m}
+    stop_grace_period: 2m
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["celery", "-A", "file_processor", "beat", "--loglevel=info"]
+    environment:
+      <<: *backend_env_prod
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    volumes:
+      # backend_media: avatars and parser sidecars during transition; canonical evidence is object storage.
+      - backend_media:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'celery.*beat' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  celery-beat-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    mem_limit: ${CELERY_BEAT_MEM_LIMIT:-512m}
+    stop_grace_period: 2m
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["celery", "-A", "file_processor", "beat", "--loglevel=info"]
+    environment:
+      <<: *backend_env_dev
+      SKIP_DB_MIGRATE: "1"
+      CONN_MAX_AGE: "0"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      backend-dev:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'celery.*beat' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  frontend:
+    profiles: ["prod"]
+    restart: unless-stopped
+    build:
+      context: ./frontend/findevilanalyzer
+      dockerfile: Dockerfile
+      args:
+        BACKEND_URL: http://backend:8000
+        NEXT_PUBLIC_API_URL: ""
+        # Client DSN is baked at image build time (Next inlines NEXT_PUBLIC_*).
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+        NEXT_PUBLIC_SENTRY_RELEASE: ${SENTRY_RELEASE:-${GIT_SHA:-}}
+        NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+    environment:
+      BACKEND_URL: http://backend:8000
+      NEXT_PUBLIC_API_URL: ""
+      # Server-side reporting can use SENTRY_DSN at container runtime.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+      GIT_SHA: ${GIT_SHA:-}
+    expose:
+      - "3000"
+    depends_on:
+      - backend
+
+  frontend-dev:
+    profiles: ["dev"]
+    restart: unless-stopped
+    image: node:20-bookworm-slim
+    working_dir: /app
+    environment:
+      BACKEND_URL: http://backend-dev:8000
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      WATCHPACK_POLLING: "true"
+      NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+      NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+      NEXT_PUBLIC_SENTRY_RELEASE: ${SENTRY_RELEASE:-${GIT_SHA:-}}
+      NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+      GIT_SHA: ${GIT_SHA:-}
+    volumes:
+      - ./frontend/findevilanalyzer:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_next_cache:/app/.next
+    command: sh -c "npm ci && npm run dev"
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend-dev:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+
+  nginx:
+    profiles: ["prod"]
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+    # Loopback only: cloudflared on the VM connects to http://127.0.0.1:80 (or :443).
+    # To expose HTTP(S) on all interfaces (public LB without tunnel), change to 0.0.0.0.
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    depends_on:
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_started
+
+volumes:
+  ingest_scratch:
+  memory_scratch:
+  esdata:
+  postgres_data:
+  redis_data:
+  backend_media:
+  frontend_node_modules:
+  frontend_next_cache:

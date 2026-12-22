@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-investigation-case-ioc.schema.json",
+  "title": "InvestigationCaseIoc",
+  "description": "Typed, deduplicated IOC on an Investigation Case. Normative companion to spec-api-investigation-cases.openapi.yaml and spec-architecture-investigation-ai.md Phase 4. MUST NOT be indexed into Elasticsearch detection-findings indices.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "ioc_type", "value", "citations", "created_at"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Opaque IOC member id on the case.",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "ioc_type": {
+      "type": "string",
+      "enum": [
+        "ip",
+        "domain",
+        "sha256",
+        "sha1",
+        "md5",
+        "username",
+        "hostname",
+        "url",
+        "email"
+      ]
+    },
+    "value": {
+      "type": "string",
+      "description": "Normalized IOC value (server applies type-specific normalization for dedupe).",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "label": {
+      "type": "string",
+      "description": "Optional analyst/agent label (e.g. C2, staging host).",
+      "maxLength": 200
+    },
+    "citations": {
+      "type": "array",
+      "description": "At least one citation MUST support adding this IOC. Agent MUST NOT invent IOCs without evidence.",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "spec-schema-investigation-case.schema.json#/$defs/CaseCitation"
+      }
+    },
+    "first_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Optional timestamp from evidence when known."
+    },
+    "created_by": {
+      "type": "integer",
+      "description": "User id of human adder; null or system id when agent-added."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["ai_added", "human_added", "merge_imported"],
+      "description": "How this IOC row was created."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

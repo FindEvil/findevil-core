@@ -1,0 +1,10 @@
+{
+  "signal_id": "golden-ntfs-ransom-note",
+  "rule_id": "06843514-d1af-5797-9052-d292d4f71497",
+  "time": 1700000060000,
+  "severity_id": 4,
+  "rule_level": "high",
+  "entities": {
+    "file_path": "/Users/alice/Documents/campaign/budget.xlsx.locked"
+  }
+}

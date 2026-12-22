@@ -1,0 +1,32 @@
+title: Baseline USN — suspicious ADS in staging paths
+id: 281b87ba-f332-549c-93ae-9cac5a0a734c
+status: stable
+description: >
+  ADS create/rename events under public or temp directories. HM-2b
+  baseline.family.ntfs_suspicious_ads.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: usnjrnl
+tags:
+  - signal_only
+  - attack.defense_evasion
+  - baseline.family.ntfs_suspicious_ads
+detection:
+  selection:
+    class_uid: 1001
+    unmapped.is_ads: true
+  filter_staging:
+    file.path|contains:
+      - '/Users/Public/'
+      - '/users/public/'
+      - '/AppData/Local/Temp/'
+      - '/appdata/local/temp/'
+      - '/Windows/SystemTemp/'
+      - '/windows/systemtemp/'
+      - '\Users\Public\'
+      - '\AppData\Local\Temp\'
+      - '\Windows\SystemTemp\'
+  condition: selection and filter_staging
+level: medium

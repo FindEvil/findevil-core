@@ -1,0 +1,85 @@
+{
+  "class_uid": 4005,
+  "type_uid": 400501,
+  "activity_id": 1,
+  "category_uid": 4,
+  "severity_id": 1,
+  "device": {
+    "name": "HOST01.example.local",
+    "type_id": 0,
+    "hostname": "HOST01",
+    "domain": "example.local",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Security",
+    "event_id": 4624,
+    "time_status": "ok",
+    "logon_type": 10,
+    "is_rdp": true,
+    "evtx_event_data": {
+      "TargetUserName": "jdoe",
+      "TargetDomainName": "EXAMPLE",
+      "LogonType": 10,
+      "IpAddress": "10.0.0.5",
+      "TargetUserSid": "S-1-5-21-111-222-333-1001",
+      "TargetLogonId": "0x1a2b3c"
+    },
+    "logon_id": "0x1a2b3c",
+    "evtx_system": {
+      "channel": "Security",
+      "computer": "HOST01.example.local",
+      "event_id": 4624,
+      "provider_name": "Microsoft-Windows-Security-Auditing",
+      "event_record_id": 100,
+      "system_time": "2024-11-08T16:36:12.899659Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "4624",
+    "log_name": "Security",
+    "log_source": "Microsoft-Windows-EVTX/Security",
+    "log_provider": "Microsoft-Windows-Security-Auditing",
+    "original_event_uid": "100",
+    "original_time": "2024-11-08T16:36:12.899659Z",
+    "log_format": "json",
+    "sequence": 100
+  },
+  "time": 1731083772899,
+  "actor": {
+    "user": {
+      "name": "jdoe",
+      "uid": "S-1-5-21-111-222-333-1001",
+      "domain": "example",
+      "type_id": 1,
+      "type": "User"
+    },
+    "session": {
+      "uid": "0x1a2b3c"
+    }
+  },
+  "src_endpoint": {
+    "ip": "10.0.0.5"
+  },
+  "disposition_id": 1,
+  "logon_type_id": 10,
+  "user": {
+    "name": "jdoe",
+    "uid": "S-1-5-21-111-222-333-1001",
+    "type_id": 1,
+    "type": "User"
+  }
+}

@@ -1,0 +1,9 @@
+/target/
+/data/
+**/*.evtx
+**/*.mft
+**/*.bin
+
+# Keep tiny synthetic fuzz / test fixtures trackable (root .gitignore allowlist).
+!**/tests/fixtures/**
+!**/fuzz/corpus/**

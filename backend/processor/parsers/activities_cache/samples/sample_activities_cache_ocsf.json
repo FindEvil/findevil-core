@@ -1,0 +1,42 @@
+{
+  "class_uid": 1007,
+  "type_uid": 100701,
+  "activity_id": 1,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1705320000000,
+  "process": {
+    "name": "chrome.exe"
+  },
+  "actor": {
+    "user": {
+      "name": "alice"
+    }
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "record_kind": "app_engagement",
+    "on_host": true,
+    "source_table": "activity",
+    "activity_type": 6,
+    "activity_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "app_display_name": "Google Chrome",
+    "active_duration_seconds": 42,
+    "source_path": "C:\\Users\\alice\\AppData\\Local\\ConnectedDevicesPlatform\\L.alice\\ActivitiesCache.db"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Activities Cache Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "@timestamp": "2024-01-15T12:00:00+00:00",
+  "type": "activities_cache",
+  "case_name": "Acme",
+  "system_name": "WS-01"
+}

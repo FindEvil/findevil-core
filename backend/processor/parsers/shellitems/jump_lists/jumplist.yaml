@@ -1,0 +1,7 @@
+name: Jump List Parser
+description: Parse Windows Jump List automatic/custom destinations files
+scan_type: REGEX
+pattern: (?i)\.(?:automatic|custom)Destinations-ms$
+file_type: JUMPLIST
+parser: jumplist2es
+parser_params: '{input_file} {output_file}'

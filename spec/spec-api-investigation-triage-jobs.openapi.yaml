@@ -1,0 +1,1064 @@
+openapi: 3.0.3
+info:
+  title: Investigation Triage Jobs API
+  version: 1.1.0
+  description: |
+    Phase 3–5 org-scoped Investigation AI triage jobs (Investigation Runs): manual and
+    auto (`after_detections`) enqueue, progress, cancel, structured report, and audit traces.
+
+    Architecture: [spec-architecture-investigation-ai.md](spec-architecture-investigation-ai.md)
+    Auto-triage settings: [spec-api-investigation-auto-triage-settings.openapi.yaml](spec-api-investigation-auto-triage-settings.openapi.yaml)
+    Playbooks: [spec-architecture-investigation-playbooks.md](spec-architecture-investigation-playbooks.md)
+    Report schema: [spec-schema-investigation-triage-report.schema.json](spec-schema-investigation-triage-report.schema.json)
+    UI: [spec-design-investigation-triage-ui.md](spec-design-investigation-triage-ui.md)
+    Copilot tools / status: [spec-api-investigation-assistant.openapi.yaml](spec-api-investigation-assistant.openapi.yaml)
+    Leads CRUD: [spec-api-investigation-leads.openapi.yaml](spec-api-investigation-leads.openapi.yaml)
+    Phase 4 cases (optional link): [spec-api-investigation-cases.openapi.yaml](spec-api-investigation-cases.openapi.yaml)
+
+    **Authentication:** JWT Bearer or Django session (`IsAuthenticated`).
+    **Authorization:** `check_org_access` plus the same dual feature flags as Phase 1–2:
+    - global `investigation_ai_global_enabled`
+    - per-org `organization.investigation_ai_enabled`
+    Both MUST be true or endpoints return 403 `investigation_ai_disabled`.
+
+    **Tenant isolation:** All jobs are scoped by `organization_id` on the path. Cross-org
+    read/write is FORBIDDEN (REQ-TEN-008).
+
+    **Inference:** Platform-operated Ollama + Qwen only (DEC-AI-015). No customer BYOM.
+    When inference is unavailable, create returns 503 `inference_unavailable`.
+
+    **Security:**
+    - Jobs use the same allowlisted tools as the copilot (Phase 1 reads + Phase 2 `propose_lead`).
+    - Proposed leads only (`status=proposed`); never auto-accept.
+    - Reports and leads MUST NOT be indexed into Elasticsearch detection-findings indices.
+    - No shell, eval, parser CLIs, RTR, evidence acquire/mutate, or production Sigma.
+
+    **Triggers:**
+    - `manual` — analyst-initiated (Phase 3).
+    - `after_detections` — pipeline hook after DetectionRun terminal (Phase 5); not accepted on
+      public POST create (400 `unsupported_trigger`); internal hook only.
+    - `after_parse` — reserved; public and hook MUST return 400 until implemented.
+
+    **Idempotency:** `Idempotency-Key` header REQUIRED on manual create. Auto hook uses
+    deterministic hash idempotency (architecture §Phase 5). Replay returns existing job (202)
+    without starting a second Celery task.
+
+    **Quotas:** Default 5 jobs / org / UTC day (429 `triage_quota_exceeded`). Max 1 concurrent
+    `queued`|`running` job per org (409 `triage_job_active`).
+
+    **Retention:** Jobs, reports, and job traces retained 90 days then purged.
+
+    **Internal create (Phase 5, not public REST):** Pipeline hook invokes
+    `InvestigationTriageJobInternalCreate` with `organization_id`, `trigger=after_detections`,
+    computed `idempotency_key`, `playbook_id`, `playbook_version`, and `trigger_context`.
+    Same validation as HTTP create (flags, quota, concurrency, inference, playbook schema).
+    `created_by` = system actor. On skip, persist row in auto-triage-skips API instead.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: InvestigationTriageJobs
+    description: Phase 3 triage job / Investigation Run lifecycle
+  - name: InvestigationTriageAudit
+    description: Job tool/model traces for audit
+
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+
+paths:
+  /organizations/{org_id}/investigation-assistant/triage-jobs/:
+    get:
+      tags: [InvestigationTriageJobs]
+      summary: List triage jobs for an organization
+      operationId: listInvestigationTriageJobs
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TriageJobStatus"
+          description: Filter by job status
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: If true, only jobs created by the current user
+        - name: trigger
+          in: query
+          schema:
+            $ref: "#/components/schemas/TriageJobTrigger"
+          description: Filter by job trigger (e.g. after_detections for auto jobs)
+        - name: needs_review
+          in: query
+          schema:
+            type: boolean
+          description: |
+            When true, only jobs with high-severity proposed leads pending human review
+            (per playbook review_severity_threshold).
+      responses:
+        "200":
+          description: Paginated job list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageJobListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [InvestigationTriageJobs]
+      summary: Create and enqueue a manual triage job
+      description: |
+        Creates an Investigation Run (triage job) in `queued` status and enqueues a Celery
+        worker. Requires `Idempotency-Key`.
+
+        **Errors:** 400 unsupported trigger (non-manual on public create); 403 flags; 409 active job;
+        429 daily quota; 503 inference unavailable.
+
+        Phase 5 auto enqueue uses internal create (not this endpoint) with `trigger=after_detections`.
+      operationId: createInvestigationTriageJob
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriageJobCreateRequest"
+      responses:
+        "202":
+          description: Job accepted (new or idempotent replay of existing job)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageJob"
+              examples:
+                queued:
+                  value:
+                    id: "job_01hxyz"
+                    organization_id: 6
+                    status: queued
+                    trigger: manual
+                    created_by: 42
+                    created_at: "2026-07-18T20:00:00Z"
+                    started_at: null
+                    completed_at: null
+                    updated_at: "2026-07-18T20:00:00Z"
+                    idempotency_key: "analyst-run-1"
+                    budgets:
+                      max_steps: 40
+                      max_wall_clock_seconds: 300
+                      max_model_tokens_in: 32000
+                      max_model_tokens_out: 8000
+                      max_tool_result_bytes: 65536
+                      max_docs_fetched: 100
+                      max_propose_lead_per_job: 10
+                    usage:
+                      steps_used: 0
+                      wall_clock_seconds: 0
+                      tokens_in: 0
+                      tokens_out: 0
+                      docs_fetched: 0
+                      leads_proposed: 0
+                    progress:
+                      phase: queued
+                      message: Waiting for worker
+                      steps_used: 0
+                      percent: 0
+                    stop_reason: null
+                    proposed_lead_ids: []
+                    report_available: false
+                    error: null
+                    context:
+                      module: detections
+        "400":
+          description: Unsupported trigger or invalid budget request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                unsupported_trigger:
+                  value:
+                    code: unsupported_trigger
+                    detail: Public create accepts trigger=manual only. Use internal hook for after_detections.
+                invalid_budgets:
+                  value:
+                    code: invalid_budgets
+                    detail: Requested budgets exceed server maxima.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Another triage job is already queued or running for this org
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                active:
+                  value:
+                    code: triage_job_active
+                    detail: An active triage job already exists for this organization.
+        "429":
+          description: Daily org triage quota exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                quota:
+                  value:
+                    code: triage_quota_exceeded
+                    detail: Daily triage job quota exhausted for this organization.
+        "503":
+          $ref: "#/components/responses/InferenceUnavailable"
+
+  /organizations/{org_id}/investigation-assistant/triage-jobs/{job_id}/:
+    get:
+      tags: [InvestigationTriageJobs]
+      summary: Get triage job status and progress
+      description: |
+        Source of truth for UI polling. Includes progress, budget usage, proposed lead ids,
+        and whether the report is available.
+      operationId: getInvestigationTriageJob
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-assistant/triage-jobs/{job_id}/cancel/:
+    post:
+      tags: [InvestigationTriageJobs]
+      summary: Cancel a triage job
+      description: |
+        Cooperative cancel from `queued` or `running`. If already `cancelled`, return 200
+        with the same resource (idempotent). Terminal `completed`/`failed` → 409.
+      operationId: cancelInvestigationTriageJob
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Cancelled (or already cancelled)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Illegal transition from terminal non-cancelled status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid:
+                  value:
+                    code: invalid_state_transition
+                    detail: Cannot cancel a completed or failed job.
+
+  /organizations/{org_id}/investigation-assistant/triage-jobs/{job_id}/report/:
+    get:
+      tags: [InvestigationTriageJobs]
+      summary: Fetch structured triage report
+      description: |
+        Returns the Triage Report JSON when `status=completed` and `report_available=true`.
+        Shape MUST conform to spec-schema-investigation-triage-report.schema.json.
+        Returns 404 while queued/running or if no report was persisted.
+      operationId: getInvestigationTriageReport
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Structured report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          description: Job not found or report not available yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                not_ready:
+                  value:
+                    code: report_not_available
+                    detail: Report is only available after the job completes successfully.
+
+  /organizations/{org_id}/investigation-assistant/triage-jobs/{job_id}/trace/:
+    get:
+      tags: [InvestigationTriageAudit]
+      summary: Audit trace of model turns and tool calls for a job
+      operationId: getInvestigationTriageJobTrace
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Ordered audit events for the job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageJobTraceResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+      description: Required for create; replay returns the existing job without re-enqueue
+
+  responses:
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            unauth:
+              value:
+                code: not_authenticated
+                detail: Authentication credentials were not provided.
+    Forbidden:
+      description: Authenticated but not authorized for this org
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InvestigationAiDisabled:
+      description: Investigation AI feature flags not both enabled
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            disabled:
+              value:
+                code: investigation_ai_disabled
+                detail: Investigation AI is not enabled for this organization.
+    NotFound:
+      description: Organization or job not found (or cross-org hidden)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            missing:
+              value:
+                code: not_found
+                detail: Resource not found.
+    InferenceUnavailable:
+      description: Platform Ollama/Qwen inference is not available
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            down:
+              value:
+                code: inference_unavailable
+                detail: Investigation inference runtime is not available.
+
+  schemas:
+    Error:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+
+    TriageJobStatus:
+      type: string
+      enum: [queued, running, completed, failed, cancelled]
+
+    TriageStopReason:
+      type: string
+      nullable: true
+      enum:
+        - completed
+        - budget_steps
+        - budget_time
+        - budget_tokens
+        - budget_docs
+        - budget_leads
+        - cancelled
+        - inference_error
+        - internal_error
+        - playbook_invalid
+        - policy_revoked_mid_run
+
+    TriageJobTrigger:
+      type: string
+      enum: [manual, after_detections, after_parse]
+
+    TriageJobTriggerContext:
+      type: object
+      description: Auto-triage hook context (after_detections jobs). Hints only; not authz.
+      properties:
+        detection_run_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+        system_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+        debounce_batch_id:
+          type: string
+          maxLength: 128
+        evidence_fingerprint:
+          type: string
+          maxLength: 128
+          description: sha256 hex of batch evidence scope
+
+    TriageJobBudgets:
+      type: object
+      required:
+        - max_steps
+        - max_wall_clock_seconds
+        - max_model_tokens_in
+        - max_model_tokens_out
+        - max_tool_result_bytes
+        - max_docs_fetched
+        - max_propose_lead_per_job
+      properties:
+        max_steps:
+          type: integer
+          default: 40
+          maximum: 40
+        max_wall_clock_seconds:
+          type: integer
+          default: 300
+          maximum: 300
+        max_model_tokens_in:
+          type: integer
+          default: 32000
+          maximum: 32000
+        max_model_tokens_out:
+          type: integer
+          default: 8000
+          maximum: 8000
+        max_tool_result_bytes:
+          type: integer
+          default: 65536
+          maximum: 65536
+        max_docs_fetched:
+          type: integer
+          default: 100
+          maximum: 100
+        max_propose_lead_per_job:
+          type: integer
+          default: 10
+          maximum: 10
+
+    TriageBudgetUsage:
+      type: object
+      required:
+        - steps_used
+        - wall_clock_seconds
+        - tokens_in
+        - tokens_out
+        - docs_fetched
+        - leads_proposed
+      properties:
+        steps_used:
+          type: integer
+          minimum: 0
+        wall_clock_seconds:
+          type: integer
+          minimum: 0
+        tokens_in:
+          type: integer
+          minimum: 0
+        tokens_out:
+          type: integer
+          minimum: 0
+        docs_fetched:
+          type: integer
+          minimum: 0
+        leads_proposed:
+          type: integer
+          minimum: 0
+
+    TriageProgress:
+      type: object
+      required: [phase, message, steps_used]
+      properties:
+        phase:
+          type: string
+          description: Coarse phase for UI (e.g. queued, planning, searching, proposing, reporting)
+          maxLength: 64
+        message:
+          type: string
+          maxLength: 500
+        steps_used:
+          type: integer
+          minimum: 0
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+
+    TriageJobContext:
+      type: object
+      description: Optional UI selection seed; not an authorization boundary
+      properties:
+        finding_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        selected_event_refs:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [index, doc_id]
+            properties:
+              index:
+                type: string
+                maxLength: 128
+              doc_id:
+                type: string
+                maxLength: 512
+        identity_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: integer
+        system_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: integer
+        module:
+          type: string
+          enum:
+            - overview
+            - search
+            - search-triage
+            - incident-timeline
+            - detections
+            - identities
+            - systems
+            - other
+
+    TriageJobCreateRequest:
+      type: object
+      properties:
+        trigger:
+          type: string
+          enum: [manual]
+          default: manual
+          description: Public create accepts manual only; after_detections is internal hook only
+        context:
+          $ref: "#/components/schemas/TriageJobContext"
+        budgets:
+          type: object
+          description: |
+            Optional lower-than-default budgets. Values above server maxima MUST be rejected
+            (400 invalid_budgets) or clamped per server policy; implementations SHOULD reject.
+          properties:
+            max_steps:
+              type: integer
+              minimum: 1
+              maximum: 40
+            max_wall_clock_seconds:
+              type: integer
+              minimum: 30
+              maximum: 300
+            max_docs_fetched:
+              type: integer
+              minimum: 1
+              maximum: 100
+            max_propose_lead_per_job:
+              type: integer
+              minimum: 0
+              maximum: 10
+
+    TriageJob:
+      type: object
+      required:
+        - id
+        - organization_id
+        - status
+        - trigger
+        - created_by
+        - created_at
+        - updated_at
+        - budgets
+        - usage
+        - progress
+        - proposed_lead_ids
+        - report_available
+      properties:
+        id:
+          type: string
+          description: Investigation Run / triage job id
+        organization_id:
+          type: integer
+        status:
+          $ref: "#/components/schemas/TriageJobStatus"
+        trigger:
+          $ref: "#/components/schemas/TriageJobTrigger"
+        created_by:
+          type: integer
+          description: Authenticated user id for manual jobs; system actor id for after_detections
+        playbook_id:
+          type: string
+          nullable: true
+          description: Required when trigger=after_detections
+        playbook_version:
+          type: string
+          nullable: true
+          description: Pinned git tag or commit SHA; required when trigger=after_detections
+        trigger_context:
+          $ref: "#/components/schemas/TriageJobTriggerContext"
+        needs_review:
+          type: boolean
+          readOnly: true
+          description: True when job has high-severity proposed leads pending human review
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+        idempotency_key:
+          type: string
+          nullable: true
+        budgets:
+          $ref: "#/components/schemas/TriageJobBudgets"
+        usage:
+          $ref: "#/components/schemas/TriageBudgetUsage"
+        progress:
+          $ref: "#/components/schemas/TriageProgress"
+        stop_reason:
+          $ref: "#/components/schemas/TriageStopReason"
+        proposed_lead_ids:
+          type: array
+          items:
+            type: string
+        report_available:
+          type: boolean
+        error:
+          type: string
+          nullable: true
+          maxLength: 2000
+        context:
+          $ref: "#/components/schemas/TriageJobContext"
+
+    TriageJobListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/TriageJob"
+
+    Citation:
+      type: object
+      required: [type, id, organization_id]
+      properties:
+        type:
+          type: string
+          enum: [finding, document, identity, system, detection_run, other]
+        id:
+          type: string
+        index:
+          type: string
+        label:
+          type: string
+        organization_id:
+          type: integer
+        url_hint:
+          type: string
+
+    SearchPivot:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          maxLength: 2000
+        indices:
+          type: array
+          items:
+            type: string
+
+    TriageReportTopFinding:
+      type: object
+      required: [title, explanation, citations]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        explanation:
+          type: string
+          maxLength: 4000
+        severity_hint:
+          type: string
+          enum: [informational, low, medium, high, critical, unknown]
+        finding_id:
+          type: string
+          nullable: true
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        corroboration_status:
+          type: string
+          enum: [corroborated, single_source, unchallenged]
+        artifact_type:
+          type: string
+          maxLength: 64
+          description: Optional forensic artifact family (e.g. evtx, registry, prefetch).
+        artifact_path:
+          type: string
+          maxLength: 1024
+          description: Optional filesystem path or Windows registry key.
+        timestamp:
+          type: string
+          format: date-time
+        attack_technique_id:
+          type: string
+          maxLength: 16
+          description: MITRE ATT&CK technique or sub-technique id (e.g. T1547.001).
+          pattern: "^T[0-9]{4}(\\.[0-9]{3})?$"
+
+    TriageReportTimelineEvent:
+      type: object
+      required: [order, description]
+      properties:
+        order:
+          type: integer
+          minimum: 1
+        description:
+          type: string
+          maxLength: 2000
+        timestamp:
+          type: string
+          format: date-time
+        artifact_type:
+          type: string
+          maxLength: 64
+        artifact_path:
+          type: string
+          maxLength: 1024
+        attack_technique_id:
+          type: string
+          maxLength: 16
+          pattern: "^T[0-9]{4}(\\.[0-9]{3})?$"
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+
+    TriageReportRootCause:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          maxLength: 4000
+        host:
+          type: string
+          maxLength: 256
+        user:
+          type: string
+          maxLength: 256
+        artifact_path:
+          type: string
+          maxLength: 1024
+        attack_technique_id:
+          type: string
+          maxLength: 16
+          pattern: "^T[0-9]{4}(\\.[0-9]{3})?$"
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+
+    TriageReportPatientZero:
+      type: object
+      required: [host]
+      properties:
+        host:
+          type: string
+          maxLength: 256
+        user:
+          type: string
+          maxLength: 256
+        first_seen:
+          type: string
+          format: date-time
+        description:
+          type: string
+          maxLength: 2000
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+
+    TriageReportSuggestedPivot:
+      type: object
+      required: [title, rationale]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        rationale:
+          type: string
+          maxLength: 2000
+        search_pivot:
+          $ref: "#/components/schemas/SearchPivot"
+
+    TriageReportCoverageGap:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          maxLength: 2000
+        area:
+          type: string
+          enum:
+            - findings
+            - process
+            - network
+            - identity
+            - persistence
+            - timeline
+            - evidence_missing
+            - budget
+            - other
+
+    TriageReport:
+      type: object
+      description: |
+        Mirrors spec-schema-investigation-triage-report.schema.json. Implementers SHOULD
+        validate persisted reports against that JSON Schema.
+      required:
+        - job_id
+        - organization_id
+        - generated_at
+        - summary
+        - top_findings
+        - suggested_pivots
+        - coverage_gaps
+        - citations
+        - proposed_lead_ids
+        - stop_reason
+        - budget_usage
+      properties:
+        job_id:
+          type: string
+        organization_id:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+        summary:
+          type: string
+          maxLength: 8000
+        top_findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/TriageReportTopFinding"
+        suggested_pivots:
+          type: array
+          items:
+            $ref: "#/components/schemas/TriageReportSuggestedPivot"
+        coverage_gaps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TriageReportCoverageGap"
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        proposed_lead_ids:
+          type: array
+          items:
+            type: string
+        stop_reason:
+          type: string
+          enum:
+            - completed
+            - budget_steps
+            - budget_time
+            - budget_tokens
+            - budget_docs
+            - budget_leads
+            - cancelled
+            - inference_error
+            - internal_error
+            - playbook_invalid
+            - policy_revoked_mid_run
+        budget_usage:
+          $ref: "#/components/schemas/TriageBudgetUsage"
+        root_cause:
+          $ref: "#/components/schemas/TriageReportRootCause"
+        patient_zero:
+          $ref: "#/components/schemas/TriageReportPatientZero"
+        ordered_timeline:
+          type: array
+          description: Optional ordered infection/activity timeline (earliest first).
+          items:
+            $ref: "#/components/schemas/TriageReportTimelineEvent"
+
+    TriageTraceEvent:
+      type: object
+      required: [seq, event_type, created_at]
+      properties:
+        seq:
+          type: integer
+          minimum: 0
+        event_type:
+          type: string
+          enum: [model_turn, tool_call, tool_result, status_change, error]
+        created_at:
+          type: string
+          format: date-time
+        tool_name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+          enum: [ok, error, rejected, truncated]
+        latency_ms:
+          type: integer
+          nullable: true
+        args_summary:
+          type: object
+          additionalProperties: true
+          description: Redacted/summarized args; never dump full forensic blobs unbounded
+        result_bytes:
+          type: integer
+          nullable: true
+        message:
+          type: string
+          nullable: true
+          maxLength: 2000
+
+    TriageJobTraceResponse:
+      type: object
+      required: [job_id, organization_id, events]
+      properties:
+        job_id:
+          type: string
+        organization_id:
+          type: integer
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/TriageTraceEvent"

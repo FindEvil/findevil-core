@@ -1,0 +1,273 @@
+artifact_type: lnk
+title: LNK
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  One File System Activity Open (activity_id 14) event per .lnk file.
+  Target MFT join key is unmapped.mft_reference (ShellBags-compatible);
+  equals MFT/USN unmapped.reference_number by value.
+classes:
+  - class_uid: 1001
+    name: File System Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/file_activity
+activity_mappings:
+  - source: shell link target access
+    activity_id: 14
+    meaning: Open
+objects:
+  - name: file
+    fields:
+      - path: name
+        type: string
+        description: Target file or folder name
+        required: true
+      - path: path
+        type: string
+        description: Target filesystem path (drive letter or UNC)
+        required: true
+      - path: type_id
+        type: integer
+        description: OCSF file type from leaf shell type
+        required: true
+      - path: size
+        type: integer
+        description: Target file size in bytes from ShellLinkHeader.FileSize (not the .lnk size)
+        required: true
+      - path: created_time
+        type: integer
+        description: Creation time (Unix ms)
+        required: false
+      - path: modified_time
+        type: integer
+        description: Last modified time (Unix ms)
+        required: false
+      - path: accessed_time
+        type: integer
+        description: Last accessed time (Unix ms)
+        required: false
+      - path: ext
+        type: string
+        description: File extension (files only)
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Device name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+  - name: actor
+    fields:
+      - path: user.name
+        type: string
+        description: Windows username best-effort from path
+        required: false
+unmapped:
+  - path: link_flags_raw
+    type: integer
+    description: Raw LinkFlags dword
+    required: true
+  - path: link_flags
+    type: object
+    description: Decoded LinkFlags booleans
+    required: true
+  - path: shell_item_segments
+    type: array
+    description: >
+      Per-IDList-segment shell types, optional MFT refs, and shell-item DOS times
+      (created_time / modified_time / accessed_time as Unix ms) when extension blocks present
+    required: true
+  - path: shell_item_created_time
+    type: integer
+    description: Leaf shell-item created_time (Unix ms) when present
+    required: false
+  - path: shell_item_modified_time
+    type: integer
+    description: Leaf shell-item modified_time (Unix ms) when present
+    required: false
+  - path: shell_item_accessed_time
+    type: integer
+    description: Leaf shell-item accessed_time (Unix ms) when present
+    required: false
+  - path: source_path
+    type: string
+    description: Path of the .lnk file itself
+    required: true
+  - path: mft_entry
+    type: integer
+    description: Primary target MFT entry when extension block present
+    required: false
+  - path: mft_sequence
+    type: integer
+    description: Primary target MFT sequence
+    required: false
+  - path: mft_reference
+    type: string
+    description: Combined entry-sequence reference for cross-artifact joins
+    required: false
+  - path: source_mft_entry
+    type: integer
+    description: Best-effort MFT entry of the source .lnk file
+    required: false
+  - path: source_mft_sequence
+    type: integer
+    description: Best-effort MFT sequence of the source .lnk file
+    required: false
+  - path: source_mft_reference
+    type: string
+    description: Best-effort MFT reference of the source .lnk file
+    required: false
+  - path: arguments
+    type: string
+    description: Command-line arguments from StringData
+    required: false
+  - path: working_directory
+    type: string
+    description: Working directory from StringData
+    required: false
+  - path: relative_path
+    type: string
+    description: Relative path from StringData
+    required: false
+  - path: local_base_path
+    type: string
+    description: Local base path from LinkInfo
+    required: false
+  - path: volume_serial
+    type: string
+    description: Volume serial from LinkInfo
+    required: false
+  - path: volume_label
+    type: string
+    description: Volume label from LinkInfo
+    required: false
+  - path: drive_type
+    type: integer
+    description: Drive type from LinkInfo VolumeID
+    required: false
+  - path: shell_type
+    type: string
+    description: Leaf shell item type
+    required: false
+  - path: navigation_path
+    type: string
+    description: Reconstructed shell-item path
+    required: false
+  - path: network_share_name
+    type: string
+    description: UNC / network share from LinkInfo
+    required: false
+  - path: has_extension_blocks
+    type: boolean
+    description: Whether any IDList segment had extension blocks
+    required: false
+  - path: miscellaneous
+    type: string
+    description: Misc notes (e.g. NTFS file system)
+    required: false
+  - path: tracker_machine_id
+    type: string
+    description: TrackerDataBlock machine ID
+    required: false
+  - path: tracker_droid_volume_id
+    type: string
+    description: TrackerDataBlock droid volume GUID
+    required: false
+  - path: tracker_droid_file_id
+    type: string
+    description: TrackerDataBlock droid file GUID
+    required: false
+  - path: tracker_birth_droid_volume_id
+    type: string
+    description: TrackerDataBlock birth droid volume GUID
+    required: false
+  - path: tracker_birth_droid_file_id
+    type: string
+    description: TrackerDataBlock birth droid file GUID
+    required: false
+  - path: timestamp_source
+    type: string
+    description: Which rule set OCSF time
+    required: false
+  - path: content_sha256
+    type: string
+    description: SHA-256 of raw .lnk bytes (dedupe / resident recovery)
+    required: false
+  - path: recovered_from_mft_resident
+    type: boolean
+    description: True when parsed from FileVault resident recovery path
+    required: false
+  - path: recovery_source
+    type: string
+    description: Recovery origin (mft_resident)
+    required: false
+  - path: IsDeleted
+    type: string
+    description: Source MFT deleted flag when known
+    required: false
+  - path: is_deleted
+    type: boolean
+    description: Source MFT deleted flag when known
+    required: false
+  - path: parse_warnings
+    type: array
+    description: Non-fatal parse warnings
+    required: false
+  - path: file_attributes_raw
+    type: integer
+    description: Raw FileAttributes from header
+    required: false
+  - path: show_command
+    type: integer
+    description: ShowWindow command
+    required: false
+  - path: hotkey
+    type: integer
+    description: Hotkey value
+    required: false
+  - path: icon_index
+    type: integer
+    description: Icon index
+    required: false
+  - path: icon_location
+    type: string
+    description: Icon location string
+    required: false
+  - path: description
+    type: string
+    description: NAME_STRING / description
+    required: false
+  - path: network_device_name
+    type: string
+    description: Network device name from LinkInfo
+    required: false
+  - path: extra_data_block_signatures
+    type: array
+    description: ExtraData block signature list
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal lnk
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_lnk_ocsf.json
+dynamic_key_patterns:
+  - "^unmapped\\.shell_item_segments\\..+$"
+  - "^unmapped\\.link_flags\\..+$"

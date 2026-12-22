@@ -1,0 +1,93 @@
+{
+  "class_uid": 2004,
+  "type_uid": 200401,
+  "activity_id": 1,
+  "category_uid": 2,
+  "severity_id": 5,
+  "status_id": 2,
+  "is_alert": true,
+  "time": 1764576000000,
+  "case_name": "org_contoso_s1",
+  "system_name": "WS-01",
+  "type": "detection_finding",
+  "message": "SentinelOne threat: Win.Malware.ContosoSample",
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "finding_info": {
+    "uid": "9001003001",
+    "title": "Win.Malware.ContosoSample",
+    "desc": "Malware | Win.Malware.ContosoSample | C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe",
+    "analytic": {
+      "name": "Malware",
+      "type": "Rule"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "SentinelOne",
+      "vendor_name": "SentinelOne"
+    },
+    "mapping_version": "1.0",
+    "original_event_uid": "9001003001"
+  },
+  "file": {
+    "path": "C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe",
+    "name": "sample.exe",
+    "type_id": 1,
+    "hashes": {
+      "sha1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "resources": [
+    {
+      "name": "C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe",
+      "role_id": 1,
+      "type": "file",
+      "uid": "sentinelone/threat/9001003001/file"
+    }
+  ],
+  "evidences": [
+    {
+      "file": {
+        "path": "C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe",
+        "name": "sample.exe",
+        "type_id": 1,
+        "hashes": {
+          "sha1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      }
+    }
+  ],
+  "unmapped": {
+    "rule_engine": "sentinelone",
+    "engine": "sentinelone",
+    "rule_id": "9001003001",
+    "rule_level": "critical",
+    "channel": "threat",
+    "event_id": null,
+    "record_id": "9001003001",
+    "details": "Malware | Win.Malware.ContosoSample | C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe",
+    "extra_field_info": "",
+    "source_index": "findings",
+    "source_doc_id": "",
+    "script_block_id": "",
+    "artifact_type": "sentinelone",
+    "item_kind": "threat",
+    "vendor_id": "9001003001",
+    "edr_agent_id": "111222333444",
+    "edr_agent_uuid": "aaaaaaaa-bbbb-cccc-dddd-111111111111",
+    "system_linked": true,
+    "classification": "Malware",
+    "confidence_level": "malicious",
+    "mitigation_status": "not_mitigated",
+    "analyst_verdict": "undefined",
+    "incident_status": "unresolved",
+    "file_path": "C:\\Users\\alice\\AppData\\Local\\Temp\\sample.exe"
+  },
+  "@timestamp": "2025-12-01T10:00:00+00:00"
+}

@@ -1,0 +1,63 @@
+name: Rust parser fuzz
+
+on:
+  pull_request:
+    paths:
+      - "experiments/rust-parsers/**"
+      - ".github/workflows/rust-parser-fuzz.yml"
+  push:
+    branches: [main]
+    paths:
+      - "experiments/rust-parsers/**"
+      - ".github/workflows/rust-parser-fuzz.yml"
+
+concurrency:
+  group: rust-fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: experiments/rust-parsers
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install C++ toolchain for libFuzzer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++
+
+      - name: Install nightly Rust (libFuzzer)
+        run: |
+          rustup toolchain install nightly --profile minimal
+          rustup component add rust-src --toolchain nightly
+
+      - name: Install cargo-fuzz with nightly (avoid workspace 1.88 pin)
+        working-directory: ${{ github.workspace }}
+        run: |
+          rustup default nightly
+          cargo install cargo-fuzz
+
+      - name: Use nightly for fuzz builds
+        run: |
+          mv rust-toolchain.toml /tmp/fe-rust-toolchain.toml
+          rustup default nightly
+
+      - name: Build fuzz targets
+        run: |
+          cargo fuzz build fe_evtx_fuzz
+          cargo fuzz build fe_mft_fuzz
+          cargo fuzz build fe_registry_fuzz
+
+      - name: Time-boxed EVTX fuzz (fail on crash)
+        run: cargo fuzz run fe_evtx_fuzz -- -max_total_time=120 -timeout=5
+
+      - name: Time-boxed MFT fuzz (fail on crash)
+        run: cargo fuzz run fe_mft_fuzz -- -max_total_time=120 -timeout=5
+
+      - name: Time-boxed registry fuzz (fail on crash)
+        run: cargo fuzz run fe_registry_fuzz -- -max_total_time=120 -timeout=5

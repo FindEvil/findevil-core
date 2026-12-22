@@ -1,0 +1,513 @@
+openapi: 3.0.3
+info:
+  title: Detection editor API
+  version: 1.1.0
+  description: |
+    Create/update platform-pack Sigma Detections, compile Sigma YAML to ES|QL,
+    and Test against an Organization Host without writing Findings.
+
+    Design: [spec-design-detection-editor.md](spec-design-detection-editor.md)
+    v1.1: Log sources cover every canonical Artifact family (ADR-0009–0012).
+
+    List/detail remain [spec-api-detection-library.openapi.yaml](spec-api-detection-library.openapi.yaml).
+    Import ZIP/clone/single-rule upload are unchanged.
+
+    **Pack identity:** platform-pack rows use reserved `source_repo`
+    `https://find-evil.app/pack/platform` (Detection.source_repo is a URL field).
+    Classic Hayabusa autorun MUST NOT select this substring as Hayabusa.
+
+    **Authz:**
+    - Compile and log-source list: authenticated.
+    - Test: authenticated and assigned to the requested Organization.
+    - Create/update: same staff gate as Import Rules (`upload_zip_detections` /
+      equivalent staff check). Non-platform-pack ids MUST 403 on update.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: DetectionEditor
+    description: Platform-pack Sigma editor, compile, and Test
+
+paths:
+  /detections/log-sources/:
+    get:
+      tags: [DetectionEditor]
+      operationId: listDetectionLogSources
+      summary: Log sources the server can compile
+      description: |
+        Dropdown values for the editor. MUST include one row per canonical
+        Artifact index (investigation product Artifact index set). Rows are
+        sorted by label; `evtx` (Windows event logs) is last. `id` equals
+        `index` (canonical name, not `ual` / `eventlog`). Labels MUST
+        disambiguate `powershell` (console history), `defender` (MPLog),
+        and `registry` (hive parser).
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      responses:
+        "200":
+          description: Mapped Log sources
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogSourceListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /detections/compile/:
+    post:
+      tags: [DetectionEditor]
+      operationId: compileDetectionSigma
+      summary: Validate Sigma and compile to ES|QL
+      description: |
+        Does not query Elasticsearch and does not persist. Used for live
+        validation and the ES|QL preview (debounced). `content` may be unsaved.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompileRequest"
+      responses:
+        "200":
+          description: Compile result (valid or invalid)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompileResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /detections/:
+    post:
+      tags: [DetectionEditor]
+      operationId: createPlatformDetection
+      summary: Create a platform-pack Sigma Detection
+      description: |
+        Staff only. Always `type=sigma`, `is_enabled=true`, platform-pack
+        source_repo. Invalid YAML is allowed (draft). Name SHOULD be taken from
+        Sigma `title` when present.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectionWriteRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionDetailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /detections/{detection_id}/:
+    put:
+      tags: [DetectionEditor]
+      operationId: updatePlatformDetection
+      summary: Replace platform-pack Sigma content
+      description: |
+        Staff only. 403 if the row is not the platform pack. Invalid YAML allowed.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DetectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectionWriteRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionDetailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /detections/test/:
+    post:
+      tags: [DetectionEditor]
+      operationId: testDetection
+      summary: Preview Search records for a Sigma Detection
+      description: |
+        Compiles `content` or the given Detection id, injects Organization
+        `case_name` and Host `system_name`, runs ES|QL against the mapped index,
+        returns a capped Search-record table. MUST NOT write Findings.
+
+        Provide either `detection_id` or `content`. If both, `content` wins
+        (unsaved editor buffer).
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestRequest"
+      responses:
+        "200":
+          description: Preview rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestResponse"
+        "400":
+          description: Compile failure, Elasticsearch query error, or missing Host/Organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{organization_id}/systems/{system_id}/esql-pack-run/:
+    post:
+      tags: [DetectionEditor]
+      operationId: startEsqlPackRun
+      summary: Queue an ES|QL platform-pack run for a Host
+      description: |
+        Staff plus Organization assignment. Creates a Detection run with
+        `processed_file` null, then compiles the platform pack asynchronously
+        on the detections Celery queue. Skips compile failures and indexes
+        with no Host data. Upserts Findings tagged `engine=esql`.
+        Classic Hayabusa autorun is unchanged.
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - name: organization_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: system_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Queued Detection run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackRunResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    DetectionId:
+      name: detection_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    Forbidden:
+      description: Staff or Organization assignment required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    NotFound:
+      description: Detection does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    BadRequest:
+      description: Malformed body
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+
+  schemas:
+    ErrorMessage:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+
+    LogSource:
+      type: object
+      required: [id, label, index]
+      properties:
+        id:
+          type: string
+          description: Canonical Artifact index (dropdown value). Examples: evtx, mft, useraccesslogging
+        label:
+          type: string
+          example: Windows event logs (EVTX)
+        index:
+          type: string
+          description: Same as id — canonical Elasticsearch index
+          example: evtx
+
+    LogSourceListResponse:
+      type: object
+      required: [log_sources]
+      properties:
+        log_sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogSource"
+
+    CompileRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          description: Sigma YAML (may be invalid)
+        log_source:
+          type: string
+          nullable: true
+          description: |
+            Optional dropdown id (canonical index). When set, server merges
+            product: windows and category: <id> onto Sigma logsource before
+            compile. EVTX writes category: evtx. Other logsource keys stay.
+            When omitted, YAML logsource is unchanged.
+
+    CompileResponse:
+      type: object
+      required: [valid, errors, esql, index]
+      properties:
+        valid:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
+        esql:
+          type: string
+          nullable: true
+          description: Compiled ES|QL without tenant filters. Null if invalid.
+        index:
+          type: string
+          nullable: true
+        logsource:
+          type: object
+          additionalProperties: true
+          description: Parsed Sigma logsource after mapping
+
+    DetectionWriteRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+        name:
+          type: string
+          description: Optional; default from Sigma title
+        description:
+          type: string
+        log_source:
+          type: string
+          nullable: true
+          description: |
+            Dropdown id (canonical index). Server merges product: windows and
+            category: <id> into content logsource before persist. EVTX writes
+            category: evtx.
+
+    DetectionDetailResponse:
+      type: object
+      required: [detection]
+      properties:
+        detection:
+          type: object
+          required: [id, name, type, content, is_enabled, source_repo]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            type:
+              type: string
+              enum: [sigma]
+            description:
+              type: string
+            content:
+              type: string
+            is_enabled:
+              type: boolean
+            source_repo:
+              type: string
+              example: https://find-evil.app/pack/platform
+            source_path:
+              type: string
+              nullable: true
+            category:
+              type: string
+              nullable: true
+            rule_id:
+              type: string
+            created_at:
+              type: string
+            updated_at:
+              type: string
+
+    TestRequest:
+      type: object
+      required: [organization_id]
+      properties:
+        organization_id:
+          type: integer
+          minimum: 1
+        host:
+          type: string
+          nullable: true
+          description: |
+            Host `system_name` as stored on Search records. Omit, empty, `*`,
+            or `all` to Test every Host in the Organization (still scoped by
+            `case_name`).
+          example: WS-01
+        detection_id:
+          type: integer
+          minimum: 1
+        content:
+          type: string
+        log_source:
+          type: string
+          nullable: true
+          description: Same inject as compile (canonical index; EVTX writes category: evtx)
+        size:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 50
+
+    TestRecord:
+      type: object
+      description: |
+        One Search record row for the editor table. MUST include identity
+        fields needed to open the record in Search. Additional OCSF fields
+        MAY appear.
+      required: [_id, index]
+      properties:
+        _id:
+          type: string
+        index:
+          type: string
+        system_name:
+          type: string
+        case_name:
+          type: string
+        time:
+          type: string
+        search_blob:
+          type: string
+
+    TestResponse:
+      type: object
+      required: [records, total, capped, esql, index]
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestRecord"
+        total:
+          type: integer
+          description: Hit count before cap when known; otherwise records length
+        capped:
+          type: boolean
+        esql:
+          type: string
+          description: Tenant-scoped ES|QL actually executed
+        index:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+
+    PackRunResponse:
+      type: object
+      required: [run]
+      properties:
+        run:
+          type: object
+          required: [id, status, rules_total, rules_completed, findings_emitted]
+          properties:
+            id:
+              type: integer
+            status:
+              type: string
+              description: queued on create; running/completed/failed via Detection run progress
+            rules_total:
+              type: integer
+            rules_completed:
+              type: integer
+            findings_emitted:
+              type: integer
+            error:
+              type: string
+            started_at:
+              type: string
+              nullable: true
+            completed_at:
+              type: string
+              nullable: true

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Upload Evidence for {{ case.name }}</h2>
+
+<form id="upload-form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Upload Files</button>
+</form>
+
+<div id="file-list">
+    <!-- Individual file items will be added here dynamically -->
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadForm = document.getElementById('upload-form');
+    const fileList = document.getElementById('file-list');
+    const fileInput = document.querySelector('input[type="file"]');
+
+    uploadForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const files = fileInput.files;
+        for (let i = 0; i < files.length; i++) {
+            uploadFile(files[i], i);
+        }
+    });
+
+    function uploadFile(file, index) {
+        const fileItem = createFileItem(file, index);
+        fileList.appendChild(fileItem);
+
+        const formData = new FormData();
+        formData.append('file', file);
+        // Append other form data as needed
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+        fetch('{% url "upload_evidence" case.id %}', {
+            method: 'POST',
+            body: formData,
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.job_id) {
+                checkProgress(data.job_id, index);
+            } else {
+                updateProgress(index, 0, 'Failed');
+                console.error('Upload failed:', data.error);
+            }
+        })
+        .catch(error => {
+            updateProgress(index, 0, 'Failed');
+            console.error('Error:', error);
+        });
+    }
+
+    function createFileItem(file, index) {
+        const fileItem = document.createElement('div');
+        fileItem.className = 'file-item';
+        fileItem.innerHTML = `
+            <span>${file.name} (${formatBytes(file.size)})</span>
+            <svg class="progress-ring" width="30" height="30">
+                <circle class="progress-ring__circle" stroke="#4CAF50" stroke-width="4" fill="transparent" r="12" cx="15" cy="15"/>
+            </svg>
+            <span class="progress-text">0%</span>
+        `;
+        return fileItem;
+    }
+
+    function checkProgress(jobId, index) {
+        fetch(`/check_extraction_progress/${jobId}/`)
+        .then(response => response.json())
+        .then(data => {
+            updateProgress(index, data.progress, data.status);
+            if (data.status !== 'COMPLETED' && data.status !== 'FAILED') {
+                setTimeout(() => checkProgress(jobId, index), 1000);
+            }
+        })
+        .catch(error => {
+            console.error('Error checking progress:', error);
+            updateProgress(index, 0, 'Failed');
+        });
+    }
+
+    function updateProgress(index, progress, status) {
+        const fileItem = fileList.children[index];
+        const circle = fileItem.querySelector('.progress-ring__circle');
+        const progressText = fileItem.querySelector('.progress-text');
+
+        const radius = circle.r.baseVal.value;
+        const circumference = radius * 2 * Math.PI;
+        const offset = circumference - (progress / 100) * circumference;
+        circle.style.strokeDasharray = `${circumference} ${circumference}`;
+        circle.style.strokeDashoffset = offset;
+
+        progressText.textContent = `${Math.round(progress)}%`;
+
+        if (status === 'COMPLETED') {
+            circle.style.stroke = '#4CAF50';  // Green
+            progressText.textContent = 'Done';
+        } else if (status === 'FAILED') {
+            circle.style.stroke = '#F44336';  // Red
+            progressText.textContent = 'Failed';
+        }
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+});
+</script>
+
+<style>
+    .file-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+    .progress-ring {
+        margin: 0 10px;
+    }
+    .progress-ring__circle {
+        transition: 0.35s stroke-dashoffset;
+        transform: rotate(-90deg);
+        transform-origin: 50% 50%;
+    }
+</style>
+{% endblock %}

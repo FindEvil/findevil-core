@@ -1,0 +1,1 @@
+"""Browser activity parser package."""

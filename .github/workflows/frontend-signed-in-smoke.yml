@@ -1,0 +1,160 @@
+name: Frontend signed-in smoke
+
+on:
+  pull_request:
+    paths:
+      - "frontend/findevilanalyzer/**"
+      - "backend/processor/management/commands/seed_smoke_data.py"
+      - "backend/processor/demo_case.py"
+      - ".github/workflows/frontend-signed-in-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/findevilanalyzer/**"
+      - "backend/processor/management/commands/seed_smoke_data.py"
+      - ".github/workflows/frontend-signed-in-smoke.yml"
+
+concurrency:
+  group: fe-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signed-in-crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: findevil
+          POSTGRES_PASSWORD: findevil
+          POSTGRES_DB: findevil
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U findevil -d findevil"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.15.2
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          xpack.security.http.ssl.enabled: "false"
+          # CI runners often sit near ES disk watermarks (85%/90%); disable so
+          # single-node CI can still allocate shards (see #602).
+          cluster.routing.allocation.disk.threshold_enabled: "false"
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -s http://127.0.0.1:9200 >/dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://findevil:findevil@127.0.0.1:5432/findevil
+      DJANGO_SECRET_KEY: ci-smoke-only-not-a-secret
+      DEBUG: "True"
+      ELASTICSEARCH_HOSTS: http://127.0.0.1:9200
+      CELERY_BROKER_URL: redis://127.0.0.1:6379/0
+      REDIS_HOST: 127.0.0.1
+      DJANGO_SETTINGS_MODULE: file_processor.settings
+      BACKEND_URL: http://127.0.0.1:8000
+      SMOKE_USERNAME: smoke
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install --uploaded-prior-to=P5D -r requirements.txt
+
+      - name: Migrate and seed smoke data
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          PASS="$(openssl rand -hex 12)"
+          echo "SMOKE_PASSWORD=${PASS}" >> "$GITHUB_ENV"
+          python manage.py migrate --noinput
+          python manage.py seed_smoke_data --username "$SMOKE_USERNAME" --password "$PASS"
+
+      - name: Start Django API
+        working-directory: backend
+        run: |
+          python manage.py runserver 127.0.0.1:8000 > /tmp/django-smoke.log 2>&1 &
+          echo $! > /tmp/django-smoke.pid
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/api/health >/dev/null; then
+              echo "Django ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Django failed to start"; tail -100 /tmp/django-smoke.log; exit 1
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.19"
+          cache: npm
+          cache-dependency-path: frontend/findevilanalyzer/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend/findevilanalyzer
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: frontend/findevilanalyzer
+        run: npx playwright install --with-deps chromium
+
+      - name: Start Next.js
+        working-directory: frontend/findevilanalyzer
+        run: |
+          npm run dev -- --hostname 127.0.0.1 --port 3000 > /tmp/next-smoke.log 2>&1 &
+          echo $! > /tmp/next-smoke.pid
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:3000/login >/dev/null; then
+              echo "Next ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Next failed to start"; tail -100 /tmp/next-smoke.log; exit 1
+
+      - name: Signed-in crawl
+        working-directory: frontend/findevilanalyzer
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: npm run test:e2e:smoke
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-in-smoke-${{ github.run_id }}
+          path: |
+            frontend/findevilanalyzer/test-results/
+            frontend/findevilanalyzer/playwright-report/
+            /tmp/django-smoke.log
+            /tmp/next-smoke.log
+          if-no-files-found: ignore

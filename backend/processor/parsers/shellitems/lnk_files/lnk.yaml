@@ -1,0 +1,7 @@
+name: LNK Parser
+description: Parse Windows Shell Link (.lnk) shortcut files including shell item IDLists and MFT references
+scan_type: REGEX
+pattern: (?i)\.lnk$
+file_type: LNK
+parser: lnk2es
+parser_params: '{input_file} {output_file}'

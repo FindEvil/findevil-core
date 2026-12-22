@@ -1,0 +1,43 @@
+{
+  "class_uid": 5001,
+  "type_uid": 500101,
+  "activity_id": 1,
+  "category_uid": 5,
+  "severity_id": 1,
+  "time": 1717243200000,
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "build_number": "20348",
+    "platform_id": "2",
+    "suite_mask": "272",
+    "timezone_raw": "300",
+    "timezone": "(UTC-05:00) Eastern Time (US & Canada)",
+    "manufacturer": "VMware, Inc.",
+    "model": "VMware Virtual Platform",
+    "source_file": "SystemIdentity.mdb",
+    "identity_guid": "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}",
+    "machine_id": "aa-bb-cc-dd-ee-ff",
+    "hostname": "WS-01",
+    "domain": "contoso",
+    "product_key_snippet": "XXXXX",
+    "counter_or_flags": "0",
+    "snapshot_timestamp": "2024-06-01 12:00:00.000000"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil UAL Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-06-01T12:00:00.000Z",
+  "type": "ual",
+  "case_name": "contoso",
+  "system_name": "WS-01"
+}

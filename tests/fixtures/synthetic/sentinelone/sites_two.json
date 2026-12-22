@@ -1,0 +1,24 @@
+{
+  "data": {
+    "sites": [
+      {
+        "id": "9001002003",
+        "name": "Contoso Site",
+        "registrationToken": "FAKE-REGISTRATION-TOKEN-DO-NOT-STORE",
+        "licenses": {
+          "bundles": [{ "name": "Control", "displayName": "Control" }],
+          "settings": [{ "setting": "remote_shell_availability", "value": true }]
+        }
+      },
+      {
+        "id": "9001002004",
+        "name": "Fabrikam Site",
+        "registrationToken": "FAKE-REGISTRATION-TOKEN-OTHER",
+        "licenses": {
+          "bundles": [{ "name": "Control", "displayName": "Control" }],
+          "settings": [{ "setting": "remote_shell_availability", "value": false }]
+        }
+      }
+    ]
+  }
+}

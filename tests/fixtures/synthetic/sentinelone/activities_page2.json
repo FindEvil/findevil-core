@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "id": "7001005003",
+      "activityUuid": "bbbbbbbb-cccc-dddd-eeee-333333333333",
+      "activityType": 2001,
+      "agentId": "999888777666",
+      "agentUuid": "aaaaaaaa-bbbb-cccc-dddd-333333333333",
+      "computerName": "UNKNOWN-HOST",
+      "createdAt": "2025-12-01T10:15:00.000000Z",
+      "updatedAt": "2025-12-01T10:15:00.000000Z",
+      "threatId": "9001003001",
+      "primaryDescription": "OMIT_FROM_INDEX",
+      "secondaryDescription": "OMIT_FROM_INDEX"
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "totalItems": 3
+  }
+}

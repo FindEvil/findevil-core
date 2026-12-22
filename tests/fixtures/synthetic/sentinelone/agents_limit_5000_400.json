@@ -1,0 +1,8 @@
+{
+  "errors": [
+    {
+      "code": 4000010,
+      "detail": "limit must be at most 1000"
+    }
+  ]
+}

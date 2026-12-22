@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: Disk image file listing API
+  version: 1.0.0
+  description: |
+    Paged, filtered file listing for systems created from a disk image (Spec v3.1 ticket 6 / #513).
+
+    **Store choice:** Postgres table `DiskImageFileListing` (not Elasticsearch). Listing rows are
+    one MFT entry per partition (entry + sequence), separate from OCSF MFT search records (one
+    document per timestamp). Postgres keeps Organization/System foreign keys for tenant isolation,
+    supports prefix/name/deleted filters with indexes, and bulk-loads from ingest JSONL without
+    ES mapping drift. Bulk export / CSV is out of v1 (Ryan); see #505 later.
+
+    **Authentication:** JWT or session (`IsAuthenticated`). Every query is scoped to the System
+    and its Organization; rows from another org or system are never returned.
+
+    **No CSV download** in this API.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: DiskImageFileListing
+    description: File listing rows extracted from a disk image ($MFT or directory-walk fallback)
+
+paths:
+  /systems/{system_id}/file-listing/:
+    get:
+      tags: [DiskImageFileListing]
+      summary: List file-listing rows for a system
+      operationId: listSystemDiskImageFileListing
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: partition
+          in: query
+          description: Filter to a single partition index
+          schema:
+            type: integer
+            minimum: 0
+        - name: path_prefix
+          in: query
+          description: Case-insensitive prefix match on full_path (folder filter)
+          schema:
+            type: string
+        - name: name
+          in: query
+          description: Case-insensitive substring match on the file/folder name
+          schema:
+            type: string
+        - name: deleted_only
+          in: query
+          description: When true, return only rows with is_deleted=true
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Paged listing rows for this system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileListingPage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    SystemId:
+      name: system_id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  responses:
+    Forbidden:
+      description: Authenticated but not allowed for this system
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: System not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    FileListingRow:
+      type: object
+      description: One listing row (Spec v3.1). Not an OCSF MFT search record.
+      properties:
+        id:
+          type: integer
+        organization_id:
+          type: integer
+        system_id:
+          type: integer
+        image_id:
+          type: string
+          example: sys1-cf2
+        partition_index:
+          type: integer
+        entry_number:
+          type: integer
+        sequence:
+          type: integer
+        full_path:
+          type: string
+          example: /Windows/System32/cmd.exe
+        name:
+          type: string
+          example: cmd.exe
+        type:
+          type: string
+          enum: [file, folder]
+        size:
+          type: integer
+          format: int64
+        is_deleted:
+          type: boolean
+        created:
+          type: string
+          format: date-time
+          nullable: true
+        modified:
+          type: string
+          format: date-time
+          nullable: true
+        accessed:
+          type: string
+          format: date-time
+          nullable: true
+        mft_modified:
+          type: string
+          format: date-time
+          nullable: true
+        source:
+          type: string
+          enum: [mft, directory_walk]
+      required:
+        - id
+        - organization_id
+        - system_id
+        - image_id
+        - partition_index
+        - entry_number
+        - sequence
+        - full_path
+        - name
+        - type
+        - size
+        - is_deleted
+        - source
+
+    FileListingPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileListingRow"
+        has_file_listing:
+          type: boolean
+          description: True when this system has at least one listing row
+      required: [count, next, previous, results, has_file_listing]
+
+# Acceptance criteria (AC)
+# AC-1: page + page_size return stable slices; every filter (partition, path_prefix, name,
+#       deleted_only) works against a seeded sample listing.
+# AC-2: Tenant isolation — rows from another Organization or System are never returned
+#       (dedicated API test).
+# AC-3: SystemSerializer exposes has_file_listing so the UI can show the File listing tab
+#       only for disk-image systems.
+# AC-4: No CSV or bulk-download endpoint in this contract.
+# AC-5: Playwright workflow covers the File listing tab with synthetic Contoso / WS-01 data.

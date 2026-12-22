@@ -1,0 +1,438 @@
+openapi: 3.0.3
+info:
+  title: OCSF Field Catalog API
+  version: 1.0.0
+  description: |
+    Read-only HTTP API for the machine-readable OCSF field catalog.
+
+    Design spec: [spec-design-ocsf-field-catalog.md](spec-design-ocsf-field-catalog.md)
+
+    Document schema: [spec-schema-ocsf-field-catalog.schema.json](spec-schema-ocsf-field-catalog.schema.json)
+
+    Catalog YAML files (`ocsf_catalog.yaml`) live under `backend/processor/parsers/**`.
+    The API loads them from the filesystem; field lists are not stored in a database.
+
+    **Authentication:** JWT or session (`IsAuthenticated`), matching File Scanner read access.
+    No organization tenant scope — catalogs are product schema documentation, not evidence.
+
+    **Agent use:** Prefer `GET /ocsf-catalog/{artifact_type}/` or reading `ocsf_catalog.yaml`
+    on disk. Do not scrape the Parsers UI HTML.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: OcsfCatalog
+    description: List and retrieve per-artifact OCSF field catalogs
+
+paths:
+  /ocsf-catalog/:
+    get:
+      tags: [OcsfCatalog]
+      summary: List OCSF field catalog summaries
+      description: |
+        Returns one summary entry per discovered `ocsf_catalog.yaml`, plus optional
+        entries for known OCSF-emitting parsers that are missing a catalog file
+        (`catalog_status: missing`).
+      operationId: listOcsfCatalogs
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      responses:
+        "200":
+          description: Catalog summary list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OcsfCatalogListResponse"
+              examples:
+                ok:
+                  value:
+                    count: 2
+                    results:
+                      - artifact_type: mft
+                        title: Master File Table
+                        ocsf_version: "1.7.0"
+                        class_uids: [1001]
+                        catalog_status: ok
+                        documentation_md: OCSF_SCHEMA.md
+                      - artifact_type: evtx
+                        title: Windows Event Log (EVTX)
+                        ocsf_version: "1.7.0"
+                        class_uids: [3002, 4005, 1008]
+                        catalog_status: ok
+                        documentation_md: OCSF_SCHEMA.md
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /ocsf-catalog/{artifact_type}/:
+    get:
+      tags: [OcsfCatalog]
+      summary: Get full OCSF field catalog for an artifact type
+      description: |
+        Returns the catalog document as JSON (YAML loaded and serialized).
+        Shape MUST conform to spec-schema-ocsf-field-catalog.schema.json.
+      operationId: getOcsfCatalog
+      security:
+        - bearerAuth: []
+        - sessionAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ArtifactType"
+      responses:
+        "200":
+          description: Full catalog document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OcsfCatalogDocument"
+              examples:
+                mft:
+                  value:
+                    artifact_type: mft
+                    title: Master File Table
+                    ocsf_version: "1.7.0"
+                    documentation_md: OCSF_SCHEMA.md
+                    notes: Each CSV row may expand into multiple File System Activity events.
+                    classes:
+                      - class_uid: 1001
+                        name: File System Activity
+                        category_uid: 1
+                        schema_url: https://schema.ocsf.io/1.7.0/classes/file_activity
+                    activity_mappings:
+                      - source: FileNameCreated / StandardInfoCreated
+                        activity_id: 1
+                        meaning: Create
+                    objects:
+                      - name: file
+                        fields:
+                          - path: name
+                            type: string
+                            description: File or directory name
+                            required: true
+                          - path: path
+                            type: string
+                            description: Full path
+                            required: true
+                    unmapped:
+                      - path: reference_number
+                        type: string
+                        description: EntryId-Sequence for correlation
+                        required: true
+                    uploader_fields:
+                      - path: "@timestamp"
+                        type: string
+                        description: ISO 8601 derived from time
+                        required: true
+                      - path: type
+                        type: string
+                        description: Artifact type literal mft
+                        required: true
+                    examples:
+                      - samples/sample_mft_ocsf.json
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          description: |
+            Catalog is expected for this artifact type but the file is missing,
+            unreadable, or fails schema validation at load time.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogError"
+              examples:
+                missing:
+                  value:
+                    code: catalog_missing
+                    detail: No ocsf_catalog.yaml found for artifact_type mft.
+                    artifact_type: mft
+                invalid:
+                  value:
+                    code: catalog_invalid
+                    detail: Catalog failed JSON Schema validation.
+                    artifact_type: mft
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token (Authorization Bearer)
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: Django session authentication
+
+  parameters:
+    ArtifactType:
+      name: artifact_type
+      in: path
+      required: true
+      description: Artifact type key (e.g. mft, evtx, shellbags)
+      schema:
+        type: string
+        pattern: "^[a-z][a-z0-9_]*$"
+        minLength: 2
+        maxLength: 64
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    NotFound:
+      description: Unknown artifact_type (not in registry and not a known missing emitter)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CatalogError"
+          example:
+            code: artifact_not_found
+            detail: Unknown artifact_type registry.
+            artifact_type: not_a_real_type
+
+  schemas:
+    ErrorMessage:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+    CatalogError:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code
+          enum:
+            - catalog_missing
+            - catalog_invalid
+            - catalog_unreadable
+            - artifact_not_found
+        detail:
+          type: string
+        artifact_type:
+          type: string
+
+    CatalogStatus:
+      type: string
+      description: |
+        `ok` — catalog loaded.
+        `missing` — known OCSF-emitting parser without ocsf_catalog.yaml.
+        `invalid` — catalog present but failed validation at list time (optional).
+      enum: [ok, missing, invalid]
+
+    OcsfCatalogSummary:
+      type: object
+      required:
+        - artifact_type
+        - catalog_status
+      properties:
+        artifact_type:
+          type: string
+        title:
+          type: string
+          description: Present when catalog_status is ok (or invalid but parseable title)
+        ocsf_version:
+          type: string
+        class_uids:
+          type: array
+          items:
+            type: integer
+          description: Distinct class_uid values from classes[]
+        catalog_status:
+          $ref: "#/components/schemas/CatalogStatus"
+        documentation_md:
+          type: string
+        error:
+          type: string
+          description: Short error when catalog_status is missing or invalid
+
+    OcsfCatalogListResponse:
+      type: object
+      required: [count, results]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/OcsfCatalogSummary"
+
+    FieldType:
+      type: string
+      enum:
+        - string
+        - integer
+        - number
+        - boolean
+        - object
+        - array
+        - string_or_boolean
+        - string_or_integer
+        - unknown
+
+    FieldDescriptor:
+      type: object
+      required: [path, type, description, required]
+      properties:
+        path:
+          type: string
+        type:
+          $ref: "#/components/schemas/FieldType"
+        description:
+          type: string
+        required:
+          type: boolean
+        applies_to_class_uids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          uniqueItems: true
+
+    ClassDescriptor:
+      type: object
+      required: [class_uid, name]
+      properties:
+        class_uid:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        category_uid:
+          type: integer
+          minimum: 0
+        schema_url:
+          type: string
+          format: uri
+        description:
+          type: string
+
+    ActivityMapping:
+      type: object
+      required: [source, activity_id, meaning]
+      properties:
+        source:
+          type: string
+        activity_id:
+          type: integer
+          minimum: 0
+        meaning:
+          type: string
+        applies_to_class_uids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          uniqueItems: true
+
+    EventDispatchEntry:
+      type: object
+      required: [channel, event_id, class_uid]
+      properties:
+        channel:
+          type: string
+        event_id:
+          type: integer
+          minimum: 0
+        class_uid:
+          type: integer
+          minimum: 1
+        activity_id:
+          type: integer
+          minimum: 0
+        dossier_path:
+          type: string
+        notes:
+          type: string
+
+    ObjectGroup:
+      type: object
+      required: [name, fields]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+        description:
+          type: string
+        applies_to_class_uids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          uniqueItems: true
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldDescriptor"
+
+    OcsfCatalogDocument:
+      type: object
+      description: |
+        Full catalog document. MUST validate against
+        spec-schema-ocsf-field-catalog.schema.json.
+      required:
+        - artifact_type
+        - title
+        - ocsf_version
+        - classes
+        - objects
+        - unmapped
+        - uploader_fields
+        - examples
+      properties:
+        artifact_type:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+        title:
+          type: string
+        ocsf_version:
+          type: string
+        documentation_md:
+          type: string
+        notes:
+          type: string
+        classes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ClassDescriptor"
+        activity_mappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityMapping"
+        event_dispatch:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventDispatchEntry"
+        objects:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObjectGroup"
+        unmapped:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldDescriptor"
+        uploader_fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldDescriptor"
+        examples:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        dynamic_key_patterns:
+          type: array
+          items:
+            type: string

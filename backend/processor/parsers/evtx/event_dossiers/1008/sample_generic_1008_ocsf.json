@@ -1,0 +1,71 @@
+{
+  "class_uid": 1008,
+  "type_uid": 100899,
+  "activity_id": 99,
+  "category_uid": 1,
+  "severity_id": 1,
+  "device": {
+    "name": "HOST01",
+    "type_id": 0,
+    "hostname": "HOST01",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Application",
+    "event_id": 1000,
+    "time_status": "ok",
+    "evtx_event_data": {
+      "_data_blob": "app error",
+      "_data_raw": "app error"
+    },
+    "evtx_system": {
+      "channel": "Application",
+      "computer": "HOST01",
+      "event_id": 1000,
+      "event_record_id": 112,
+      "system_time": "2024-06-01T00:00:00.000Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "1000",
+    "log_name": "Application",
+    "log_source": "Microsoft-Windows-EVTX/Application",
+    "original_event_uid": "112",
+    "original_time": "2024-06-01T00:00:00.000Z",
+    "log_format": "json",
+    "log_provider": "Windows",
+    "sequence": 112
+  },
+  "time": 1717200000000,
+  "evtx_raw": {
+    "Event": {
+      "System": {
+        "Channel": "Application",
+        "Computer": "HOST01",
+        "EventID": 1000,
+        "EventRecordID": 112,
+        "TimeCreated": {
+          "#attributes": {
+            "SystemTime": "2024-06-01T00:00:00.000Z"
+          }
+        }
+      },
+      "EventData": {
+        "Data": "app error"
+      }
+    }
+  }
+}

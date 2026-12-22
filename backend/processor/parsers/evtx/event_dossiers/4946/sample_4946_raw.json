@@ -1,0 +1,25 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "WS-01.contoso.com",
+      "EventID": 4946,
+      "EventRecordID": 2201,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:40:00.000000Z"
+        }
+      }
+    },
+    "EventData": {
+      "ProfileChanged": "Private",
+      "RuleId": "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}",
+      "RuleName": "ExampleRMM"
+    }
+  }
+}

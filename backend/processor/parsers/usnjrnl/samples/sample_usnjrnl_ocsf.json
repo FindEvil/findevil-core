@@ -1,0 +1,45 @@
+{
+  "class_uid": 1001,
+  "type_uid": 100101,
+  "activity_id": 1,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1704192686000,
+  "file": {
+    "name": "example.txt",
+    "path": "example.txt",
+    "type_id": 1
+  },
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "unmapped": {
+    "reason": "FILE_CREATE",
+    "fileAttributes": "ARCHIVE",
+    "usn": 12345678,
+    "mftEntryNumber": 100,
+    "mftSeqNumber": 1,
+    "reference_number": "100-1",
+    "fileReferenceNumber": 100,
+    "parentFileReferenceNumber": 5,
+    "pMftEntryNumber": 5,
+    "pMftSeqNumber": 1,
+    "sourceInfo": "0",
+    "securityId": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil USN Journal Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-01-02T10:51:26.000Z",
+  "type": "usnjrnl",
+  "case_name": "demo_case",
+  "system_name": "demo_system"
+}

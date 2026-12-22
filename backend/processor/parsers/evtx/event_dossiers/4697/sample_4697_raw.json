@@ -1,0 +1,26 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "HOST01.example.local",
+      "EventID": 4697,
+      "EventRecordID": 104,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:36:12.899659Z"
+        }
+      }
+    },
+    "EventData": {
+      "SubjectUserName": "admin",
+      "SubjectDomainName": "EXAMPLE",
+      "ServiceName": "BadSvc",
+      "ServiceFileName": "C:\\temp\\evil.exe"
+    }
+  }
+}

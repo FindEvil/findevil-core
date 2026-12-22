@@ -1,0 +1,351 @@
+{
+  "description": "Public forensic samples for the parser testbed stage-split proof (#361 / #387). Binaries are fetched into a gitignored cache and never committed. No client or engagement data.",
+  "default_cache_dir": ".cache/testbed-public-samples",
+  "sources": {
+    "plaso": {
+      "repo": "https://github.com/log2timeline/plaso",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0"
+    },
+    "dfir_artifact_museum": {
+      "repo": "https://github.com/AndrewRathbun/DFIRArtifactMuseum",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT"
+    }
+  },
+  "samples": [
+    {
+      "id": "plaso-mft",
+      "source": "plaso",
+      "parser_hints": ["mft", "mft-csv"],
+      "stage_corpus_name": "MFT",
+      "repo_path": "test_data/MFT",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/MFT",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "c78f4968345b70783fbf6573d86c4bf300295ae26ddde4033dd1037b802e13c1",
+      "notes": "Routes via FILE signature."
+    },
+    {
+      "id": "plaso-system",
+      "source": "plaso",
+      "parser_hints": ["registry"],
+      "stage_corpus_name": "SYSTEM",
+      "repo_path": "test_data/SYSTEM",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/SYSTEM",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "96dc1f1cc3c0b44ef9af72d1c18a8e6a4338c67988f303d05693ca4be6bf7eb9"
+    },
+    {
+      "id": "plaso-ntuser",
+      "source": "plaso",
+      "parser_hints": ["registry", "shellbags2es"],
+      "stage_corpus_name": "NTUSER.DAT",
+      "repo_path": "test_data/NTUSER.DAT",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/NTUSER.DAT",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "4a3232850f9677de96774b4de0020ac7f5e2efeb5e4576a200bb751d9e1c9d1d"
+    },
+    {
+      "id": "plaso-example-lnk",
+      "source": "plaso",
+      "parser_hints": ["lnk2es"],
+      "stage_corpus_name": "example.lnk",
+      "repo_path": "test_data/example.lnk",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/example.lnk",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "dd6dcad341a17c639522c36afba7f9fbca708997b7e678f83d9e72323d771c19"
+    },
+    {
+      "id": "plaso-webcachev01",
+      "source": "plaso",
+      "parser_hints": ["browser_activity2es"],
+      "stage_corpus_name": "WebCacheV01.dat",
+      "repo_path": "test_data/WebCacheV01.dat",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/WebCacheV01.dat",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "2713e7ff413c69659442c5dcb0f23f41230fa76bf760b8aeac0ffd430d10c83e"
+    },
+    {
+      "id": "plaso-usnjrnl-raw",
+      "source": "plaso",
+      "parser_hints": ["usn"],
+      "stage_corpus_name": "UsnJrnl.raw",
+      "repo_path": "test_data/UsnJrnl.raw",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/UsnJrnl.raw",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "a7a4d536b6a5e2008b070cfea1832f57ff3c99de04380285651e00f420853b6f",
+      "notes": "Present for completeness; testbed inventory uses file_type_detector and does not route USN by name alone."
+    },
+    {
+      "id": "plaso-ual-systemidentity",
+      "source": "plaso",
+      "parser_hints": ["ual2es"],
+      "stage_corpus_name": "SystemIdentity.mdb",
+      "repo_path": "test_data/SystemIdentity.mdb",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/SystemIdentity.mdb",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "c247fd88f20399edae69ae7bcdc84e0f9e8183af2ea95153e16ca1538172641f"
+    },
+    {
+      "id": "plaso-ual-c519",
+      "source": "plaso",
+      "parser_hints": ["ual2es"],
+      "stage_corpus_name": "{C519A76A-D9B5-4F85-B667-5FAC08E0E1B4}.mdb",
+      "repo_path": "test_data/{C519A76A-D9B5-4F85-B667-5FAC08E0E1B4}.mdb",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/%7BC519A76A-D9B5-4F85-B667-5FAC08E0E1B4%7D.mdb",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "7c6f5f403e06af5c9833cae7a316c34270212830d15890feb9e6315c35d752da"
+    },
+    {
+      "id": "plaso-evtx-system",
+      "source": "plaso",
+      "parser_hints": ["evtx"],
+      "stage_corpus_name": "System.evtx",
+      "repo_path": "test_data/evtx/System.evtx",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/evtx/System.evtx",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "d67fe3d1c56e0dcdd4c0d8d3512f74dd500cc2bff52686a0be52b182547e6470"
+    },
+    {
+      "id": "plaso-evtx-system2",
+      "source": "plaso",
+      "parser_hints": ["evtx"],
+      "stage_corpus_name": "System2.evtx",
+      "repo_path": "test_data/evtx/System2.evtx",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/evtx/System2.evtx",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "ed6ad162c5a5391f42f4c819697bd1cbf3fe45d3d09ad9190eff74a3193b4224"
+    },
+    {
+      "id": "plaso-prefetch-cmd",
+      "source": "plaso",
+      "parser_hints": ["prefetch2es"],
+      "stage_corpus_name": "CMD.EXE-087B4001.pf",
+      "repo_path": "test_data/winprefetch/CMD.EXE-087B4001.pf",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/winprefetch/CMD.EXE-087B4001.pf",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "93ec53e941b285d1d2a11e1224ab2d5c7a1b8ac493ab8dec407f518c5655ae75"
+    },
+    {
+      "id": "plaso-usrclass",
+      "source": "plaso",
+      "parser_hints": ["registry", "shellbags2es"],
+      "stage_corpus_name": "UsrClass.dat",
+      "repo_path": "test_data/regf/UsrClass.dat",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/regf/UsrClass.dat",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "6fde8416390655766f69ce3fe871c2b28e72103919083730197d0d556611abe5"
+    },
+    {
+      "id": "plaso-activities-cache",
+      "source": "plaso",
+      "parser_hints": ["activities_cache2es"],
+      "stage_corpus_name": "ActivitiesCache.db",
+      "repo_path": "test_data/windows/ActivitiesCache.db",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/windows/ActivitiesCache.db",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "95811eebd1ea3ec0244bda5c5200266861cfcf405eed687dce96af8589836888"
+    },
+    {
+      "id": "plaso-srudb",
+      "source": "plaso",
+      "parser_hints": ["srum2es"],
+      "stage_corpus_name": "SRUDB.dat",
+      "repo_path": "test_data/SRUDB.dat",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/SRUDB.dat",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "6536ae6bb5b91f6f8f37a4af26f6cfaecc8a1f745370bfba83af7ebae6694e3e"
+    },
+    {
+      "id": "plaso-automatic-destinations",
+      "source": "plaso",
+      "parser_hints": ["jumplist2es"],
+      "stage_corpus_name": "1b4dd67f29cb1962.automaticDestinations-ms",
+      "repo_path": "test_data/automaticDestinations-ms/1b4dd67f29cb1962.automaticDestinations-ms",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/automaticDestinations-ms/1b4dd67f29cb1962.automaticDestinations-ms",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "003a1b2e449f1b8bd790ca6dc3b01378b2e835836b464556d70883a6eebcf414"
+    },
+    {
+      "id": "plaso-custom-destinations",
+      "source": "plaso",
+      "parser_hints": ["jumplist2es"],
+      "stage_corpus_name": "5afe4de1b92fc382.customDestinations-ms",
+      "repo_path": "test_data/customDestinations-ms/5afe4de1b92fc382.customDestinations-ms",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/customDestinations-ms/5afe4de1b92fc382.customDestinations-ms",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "c1c77214698293fcfd9fb4cae296a3faa88191092ff381e97fd947cb62bba217"
+    },
+    {
+      "id": "dfir-consolehost-history",
+      "source": "dfir_artifact_museum",
+      "parser_hints": ["console_history"],
+      "stage_corpus_name": "ConsoleHost_history.txt",
+      "repo_path": "Windows/PowerShellConsoleHost_history/BelkasoftCTF_InsiderThreat/ConsoleHost_history.txt",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/PowerShellConsoleHost_history/BelkasoftCTF_InsiderThreat/ConsoleHost_history.txt",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "38a4d537c3101a48d6d0def324ee83e17c465b8558bbccd1b3e8f43f3fb8fe0f",
+      "notes": "Gap fill; testbed inventory does not route console_history by name alone."
+    },
+    {
+      "id": "dfir-mplog",
+      "source": "dfir_artifact_museum",
+      "parser_hints": ["mplog"],
+      "stage_corpus_name": "MPLog-20200801-144809.log",
+      "repo_path": "Windows/WindowsDefender/BelkasoftCTF_InsiderThreat/MPLog-20200801-144809.log",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/WindowsDefender/BelkasoftCTF_InsiderThreat/MPLog-20200801-144809.log",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "0a9029a100b8d536cfa47022a2e9c61ea30ceb920c1b72f3f9c6a004ad732603",
+      "notes": "Gap fill; testbed inventory does not route mplog by name alone."
+    },
+    {
+      "id": "dfir-logfile",
+      "source": "dfir_artifact_museum",
+      "parser_hints": ["logfile", "logfile2es"],
+      "stage_corpus_name": "$LogFile",
+      "repo_path": "Windows/NTFSArtifacts/LogFile/Win2012R2/StolenSzechuan/$LogFile",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/NTFSArtifacts/LogFile/Win2012R2/StolenSzechuan/%24LogFile",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "3c7d35d9d974c9a6215c45428d2193fe2530f5007a1b8523bac9edd5581c4ac7",
+      "notes": "Gap fill; testbed inventory does not route $LogFile by name alone."
+    },
+    {
+      "id": "plaso-iis10",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis10.log",
+      "repo_path": "test_data/iis/iis10.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis10.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "5b276a3e6cf6bb8d62a221e98357d156d0df2e286020741713989b85a0102b18"
+    },
+    {
+      "id": "plaso-iis10-edge-cases",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis10_edge_cases.log",
+      "repo_path": "test_data/iis/iis10_edge_cases.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis10_edge_cases.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "159e043003d5a4b8136808d4f6865d5a3b96bed9b5fb4cc31c8c69fc49aa2612"
+    },
+    {
+      "id": "plaso-iis10-cookies",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis10_cookies.log",
+      "repo_path": "test_data/iis/iis10_cookies.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis10_cookies.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "1090b3a137f215f1fc70fd9c5abc859518ac0448fd9b618da7fd322b4e744fb7"
+    },
+    {
+      "id": "plaso-iis6",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis6.log",
+      "repo_path": "test_data/iis/iis6.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis6.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "4b8ff25fd289944e8e7ef6cc118c7e5975451f601b9893cad8fcad2cc72cb581"
+    },
+    {
+      "id": "plaso-iis7-owa",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis7_owa.log",
+      "repo_path": "test_data/iis/iis7_owa.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis7_owa.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "1dbbefd4b96bbd4af51bdcebcc57ff711adcdbb070eb20fc2e46b8db97e2ec15"
+    },
+    {
+      "id": "plaso-iis7-sqli",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis7_sqli.log",
+      "repo_path": "test_data/iis/iis7_sqli.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis7_sqli.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "40311b3e2e5be281bb656e933ad6b736390feed65ab03b2e9a0074d8b150ed18"
+    },
+    {
+      "id": "plaso-iis-without-date",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "iis_without_date.log",
+      "repo_path": "test_data/iis/iis_without_date.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/iis/iis_without_date.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "1e38dd3161c4e083bb19414526fcf8819004a4655d23eec3078e7506a3239b5c"
+    },
+    {
+      "id": "plaso-httperr",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "httperr.log",
+      "repo_path": "test_data/httperr/httperr.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/httperr/httperr.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "8ce947f620223f05ac8fb51f5d287c3f69e68e1be4fcfe1144fcf2ab03d1fb9e",
+      "notes": "HTTPERR with #Fields; 5 data lines (derived independently)."
+    },
+    {
+      "id": "plaso-httperr-restart",
+      "source": "plaso",
+      "parser_hints": ["iis", "iis2es"],
+      "stage_corpus_name": "httperr_restart.log",
+      "repo_path": "test_data/httperr/httperr_restart.log",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/httperr/httperr_restart.log",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "3987adafc12417e331d8ce6050f4bdedeaf56823c7947d78bf117d4d25b4841a",
+      "notes": "HTTPERR with mid-file restart and Timer_ConnectionIdle; 6 data lines."
+    }
+  ],
+  "synthetic_only_parsers": [
+    {
+      "parser": "usn",
+      "reason": "plaso UsnJrnl.raw is fetched, but testbed inventory has no USN signature/name route"
+    },
+    {
+      "parser": "logfile / logfile2es",
+      "reason": "DFIR $LogFile is fetched, but testbed inventory has no LogFile signature/name route"
+    },
+    {
+      "parser": "console_history",
+      "reason": "DFIR ConsoleHost_history.txt is fetched, but testbed inventory has no name route"
+    },
+    {
+      "parser": "mplog",
+      "reason": "DFIR MPLog is fetched, but testbed inventory has no name route"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "type": "iis",
+  "case_name": "Acme",
+  "system_name": "WS-01",
+  "@timestamp": "2024-01-15T10:00:00.000Z",
+  "class_uid": 4002,
+  "type_uid": 400203,
+  "activity_id": 3,
+  "category_uid": 4,
+  "severity_id": 1,
+  "time": 1705312800000,
+  "end_time": 1705312800000,
+  "status_code": "503",
+  "status_id": 2,
+  "status_detail": "AppOffline",
+  "raw_data": "2024-01-15 10:00:00 192.0.2.10 50123 198.51.100.1 80 HTTP/1.1 GET /app 503 1 AppOffline DefaultAppPool",
+  "http_request": {
+    "http_method": "GET",
+    "version": "HTTP/1.1",
+    "url": {
+      "path": "/app"
+    }
+  },
+  "http_response": {
+    "code": 503
+  },
+  "src_endpoint": {
+    "ip": "192.0.2.10",
+    "port": 50123
+  },
+  "dst_endpoint": {
+    "ip": "198.51.100.1",
+    "port": 80
+  },
+  "device": {
+    "hostname": "WS-01",
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "record_kind": "httperr",
+    "iis": {
+      "log_session_uid": "b2c3d4e5f678901234567890abcdef01",
+      "log_file": "httperr1.log",
+      "line_no": 5,
+      "s_reason": "AppOffline",
+      "s_queuename": "DefaultAppPool",
+      "s_siteid": 1
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "original_time": "2024-01-15 10:00:00",
+    "product": {
+      "name": "HTTP API",
+      "vendor_name": "Microsoft",
+      "version": "2.0"
+    },
+    "log_name": "httperr1.log",
+    "log_format": "HTTPERR"
+  }
+}

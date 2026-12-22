@@ -1,0 +1,61 @@
+{
+  "description": "Public NTUSER.DAT / UsrClass.dat samples with BagMRU data for ShellBags golden baseline (#404 / #367). Binaries are fetched into a gitignored cache and never committed. Golden JSONL is committed.",
+  "default_cache_dir": "cache",
+  "golden_dir": "golden",
+  "sources": {
+    "notatin": {
+      "repo": "https://github.com/strozfriedberg/notatin",
+      "commit": "ae3a70611bc37b2ca04637671ceb14ccab9d5a87",
+      "license": "Apache-2.0"
+    },
+    "ericzimmerman-registry": {
+      "repo": "https://github.com/EricZimmerman/Registry",
+      "commit": "c58117814e1d313afa6390d8e054264cb68769fc",
+      "license": "MIT"
+    }
+  },
+  "samples": [
+    {
+      "id": "notatin-win7-ntuser",
+      "source": "notatin",
+      "role": "hive",
+      "hive_kind": "NTUSER",
+      "stable_basename": "win7_ntuser.dat",
+      "repo_path": "test_data/win7_ntuser.dat",
+      "url": "https://raw.githubusercontent.com/strozfriedberg/notatin/ae3a70611bc37b2ca04637671ceb14ccab9d5a87/test_data/win7_ntuser.dat",
+      "commit": "ae3a70611bc37b2ca04637671ceb14ccab9d5a87",
+      "license": "Apache-2.0",
+      "sha256": "5bfc046ffdcfb310e148d668cfb71c310ca7729ebad61ce034b7616eb5842dd9",
+      "has_bagmru": true,
+      "golden": "golden/notatin-win7-ntuser.jsonl",
+      "notes": "Public Windows 7 NTUSER.DAT from notatin test_data; BagMRU under Software\\Microsoft\\Windows\\Shell\\BagMRU."
+    },
+    {
+      "id": "ez-usrclass-deleted-bags",
+      "source": "ericzimmerman-registry",
+      "role": "hive",
+      "hive_kind": "UsrClass",
+      "stable_basename": "UsrClass.dat",
+      "repo_path": "Registry.Test/Hives/UsrClassDeletedBags.dat",
+      "url": "https://raw.githubusercontent.com/EricZimmerman/Registry/c58117814e1d313afa6390d8e054264cb68769fc/Registry.Test/Hives/UsrClassDeletedBags.dat",
+      "commit": "c58117814e1d313afa6390d8e054264cb68769fc",
+      "license": "MIT",
+      "sha256": "8a649ddeff18e1d4b2f913794ab006c7d2d4e8c702bf32a545e3484324cf9abc",
+      "has_bagmru": true,
+      "golden": "golden/ez-usrclass-deleted-bags.jsonl",
+      "notes": "Public UsrClass.dat from Eric Zimmerman Registry.Test hives; BagMRU under Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU."
+    }
+  ],
+  "unavailable": [
+    {
+      "id": "notatin-ntuser",
+      "status": "bagmru_empty",
+      "detail": "notatin test_data/NTUSER.DAT has a BagMRU key but no numbered shell-item values; today's ShellBags CLI emits zero JSONL lines, so it is not a useful golden baseline."
+    },
+    {
+      "id": "public-dirty-hive-with-bagmru",
+      "status": "no_public_sample",
+      "detail": "No small public dirty NTUSER/UsrClass hive with both BagMRU data and companion .LOG/.LOG1/.LOG2 files was found for #404/#406. Ticket #406 covers recovered_from_logs via the public dirty Amcache museum hive (open/replay path through hive_reader.open_hive) and documents that limitation in the PR."
+    }
+  ]
+}

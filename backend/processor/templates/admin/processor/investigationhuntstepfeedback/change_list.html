@@ -1,0 +1,32 @@
+{% extends "admin/change_list.html" %}
+{% block result_list %}
+{% if hunt_step_rates %}
+<div class="results">
+<table id="hunt-step-rates">
+<thead>
+<tr>
+<th>Organization</th>
+<th>Hunt step</th>
+<th>Accepted</th>
+<th>Dismissed</th>
+<th>Merged</th>
+<th>Accept rate</th>
+</tr>
+</thead>
+<tbody>
+{% for row in hunt_step_rates %}
+<tr>
+<td>{{ row.organization }}</td>
+<td>{{ row.hunt_step_id }}</td>
+<td>{{ row.accepted }}</td>
+<td>{{ row.dismissed }}</td>
+<td>{{ row.merged }}</td>
+<td>{{ row.accept_rate }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

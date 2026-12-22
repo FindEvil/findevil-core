@@ -1,0 +1,7 @@
+{
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "registry",
+  "key_path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\AdobeAAM",
+  "data": "C:\\Program Files\\Adobe\\Adobe Creative Cloud\\ACC\\Creative Cloud.exe"
+}

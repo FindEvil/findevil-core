@@ -1,0 +1,7 @@
+name: EVTX
+description: Windows EVTX
+scan_type: REGEX
+pattern: \b\w+\.evtx\b
+file_type: MFT
+parser: evtx
+parser_params: '--separate-json-attributes -o jsonl -f {output_file} {input_file}'

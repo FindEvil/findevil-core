@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": 23,
+      "action": "User Logged In"
+    },
+    {
+      "id": 90,
+      "action": "Agent Disconnected From Management"
+    },
+    {
+      "id": 2001,
+      "action": "Threat Mitigated"
+    },
+    {
+      "id": 4003,
+      "action": "New API Token Created"
+    }
+  ]
+}

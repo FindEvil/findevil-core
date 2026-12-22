@@ -1,0 +1,47 @@
+{
+  "class_uid": 2004,
+  "category_uid": 2,
+  "activity_id": 99,
+  "type_uid": 200499,
+  "severity_id": 1,
+  "is_alert": false,
+  "time": 1655526400000,
+  "message": "Defender path tag UnsignedPe",
+  "finding_info": {
+    "uid": "0123456789abcdef0123456789abcdef",
+    "title": "UnsignedPe"
+  },
+  "file": {
+    "path": "C:\\Users\\alice\\AppData\\Local\\Temp\\contoso.exe",
+    "name": "contoso.exe",
+    "type_id": 1
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil MpEngineDb Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "unmapped": {
+    "record_kind": "path_tag",
+    "source_table": "AttributePersistContext",
+    "row_id": 1,
+    "provenance": "db",
+    "artifact_path": "ProgramData/Microsoft/Windows Defender/Scans/History/Store/mpenginedb.db",
+    "db_sha16": "0123456789abcdef",
+    "context": "UnsignedPe",
+    "insert_time_raw": 133000000000000000,
+    "expire_time": "2022-10-11T22:13:20.000Z",
+    "expire_time_raw": 133100000000000000
+  },
+  "@timestamp": "2022-06-18T04:26:40+00:00",
+  "type": "mpenginedb",
+  "case_name": "Acme",
+  "system_name": "WS-01"
+}

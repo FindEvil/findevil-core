@@ -1,0 +1,4 @@
+{
+  "description": "Per-file SHA-256 checks for downloaded aarch64 artifacts (optional). MemProcFS tarball SHA-256 is verified in scripts/memory/fetch_memprocfs.sh at image build.",
+  "artifacts": []
+}

@@ -1,0 +1,37 @@
+title: Baseline Hunt — Commercial RMM / remote support (review in context)
+id: 38c16632-e61e-5ff6-b5e4-799698b216f7
+status: stable
+description: >
+  Commercial remote-support products are dual-use; baseline hunt surfaces them for
+  analyst review. HM-2b baseline.family.rmm_presence.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: evtx
+tags:
+  - baseline.family.rmm_presence
+detection:
+  selection:
+    search_blob|contains:
+      - screenconnect
+      - connectwise
+      - anydesk
+      - teamviewer
+      - splashtop
+      - atera
+      - ninjarmm
+      - 'ninja rmm'
+      - datto
+      - meshagent
+      - mesh central
+      - logmein
+      - bomgar
+      - beyondtrust
+      - rustdesk
+      - supremo
+      - kaseya
+      - syncro
+      - pulseway
+  condition: selection
+level: medium

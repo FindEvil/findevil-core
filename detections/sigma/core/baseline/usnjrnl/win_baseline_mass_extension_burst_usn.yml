@@ -1,0 +1,44 @@
+title: Baseline USN — mass extension change burst
+id: ca02f77e-3d6a-533e-905c-236e5a3dc946
+status: stable
+name: baseline-usn-extension-burst
+description: >
+  USN Journal companion to MFT mass-suffix burst. HM-2b
+  baseline.family.ntfs_mass_extension_burst.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: usnjrnl
+tags:
+  - signal_only
+  - attack.impact
+  - baseline.family.ntfs_mass_extension_burst
+detection:
+  selection:
+    class_uid: 1001
+    activity_id: 3
+  filter_ntfs_meta:
+    file.name|startswith: '$'
+  filter_os_paths:
+    file.path|contains:
+      - '/Windows/'
+      - '/windows/'
+      - '/Program Files'
+      - '/program files'
+      - '\Windows\'
+      - '\Program Files'
+  condition: selection and not filter_ntfs_meta and not filter_os_paths
+level: high
+---
+title: Baseline USN — extension burst correlation
+id: 673f6e1a-32f1-5a65-b3f2-4514b897de6c
+correlation:
+  type: event_count
+  rules:
+    - baseline-usn-extension-burst
+  group-by:
+    - system_name
+  timespan: 10m
+  condition:
+    gte: 500

@@ -1,0 +1,25 @@
+{
+  "description": "Public SYSTEM hive samples for #397 ShimCache wiring tests. Binaries are fetched into a gitignored cache.",
+  "default_cache_dir": "cache",
+  "sources": {
+    "dfwinreg": {
+      "repo": "https://github.com/log2timeline/dfwinreg",
+      "commit": "53edd69a49989e89ad7389a702259e93c1394bd4",
+      "license": "Apache-2.0"
+    }
+  },
+  "samples": [
+    {
+      "id": "dfwinreg-SYSTEM",
+      "source": "dfwinreg",
+      "role": "hive",
+      "group": "dfwinreg-SYSTEM",
+      "repo_path": "test_data/SYSTEM",
+      "url": "https://raw.githubusercontent.com/log2timeline/dfwinreg/53edd69a49989e89ad7389a702259e93c1394bd4/test_data/SYSTEM",
+      "commit": "53edd69a49989e89ad7389a702259e93c1394bd4",
+      "license": "Apache-2.0",
+      "sha256": "e821fedab5c2db1eba89fd9f40970eba7c07184b7f943a748840e188fd29d09f",
+      "notes": "Win8.1-style AppCompatCache under ControlSet001 only"
+    }
+  ]
+}

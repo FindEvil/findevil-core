@@ -1,0 +1,14 @@
+title: Example PowerShell Script Block Match
+id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+status: test
+description: Example detections-as-code rule for script block content
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: 'Invoke-WMIExec'
+  condition: selection
+level: high
+tags:
+  - attack.execution

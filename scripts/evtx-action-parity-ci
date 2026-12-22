@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# CI entrypoint for EVTX action-stream parity (#364 E3).
+#
+# Builds fe-evtx from this checkout, runs the in-repo suite (no network).
+#   ./scripts/evtx-action-parity-ci
+#   ./scripts/evtx-action-parity-ci --work-dir /tmp/evtx-action-parity
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+export EVTX_PARITY_REQUIRED="${EVTX_PARITY_REQUIRED:-1}"
+export FE_REPO_ROOT="${FE_REPO_ROOT:-$ROOT}"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:${PYTHONPATH}}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-file_processor.settings}"
+export DJANGO_USE_SQLITE_TESTS="${DJANGO_USE_SQLITE_TESTS:-1}"
+export DJANGO_SECRET_KEY="${DJANGO_SECRET_KEY:-evtx-action-parity-ci}"
+
+PARITY_INGEST="${FE_EVTX_PARITY_INGEST_TIME:-2024-01-02T03:04:05+00:00}"
+export FE_EVTX_PARITY_INGEST_TIME="$PARITY_INGEST"
+
+RUST_DIR="$ROOT/experiments/rust-parsers"
+FE_BIN="$RUST_DIR/target/release/fe-evtx"
+
+# Parity must not inherit production opt-ins from the environment.
+unset FE_EVTX_USE_OCSF_BULK || true
+unset FE_EVTX_INTERCHANGE || true
+
+(
+  cd "$RUST_DIR"
+  # Avoid stale release binaries / incremental artifacts on persistent CI runners.
+  cargo clean -p fe-evtx
+  rm -f "$FE_BIN"
+  cargo build --release --locked --bin fe-evtx
+)
+if ! [[ -x "$FE_BIN" ]]; then
+  echo "fe-evtx release binary missing after build: $FE_BIN" >&2
+  exit 1
+fi
+if strings "$FE_BIN" | grep -q 'evtx_ocsf_stdin'; then
+  echo "fe-evtx still embeds Python OCSF worker paths; expected native Rust mapping" >&2
+  exit 1
+fi
+export FE_EVTX_PATH="$FE_BIN"
+export FE_EVTX_BACKEND_ROOT="${FE_EVTX_BACKEND_ROOT:-$ROOT/backend}"
+
+WORK_DIR=""
+EXTRA=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --work-dir)
+      shift
+      WORK_DIR="${1:-}"
+      shift || true
+      ;;
+    *)
+      EXTRA+=("$1")
+      shift
+      ;;
+  esac
+done
+
+ARGS=(--suite --json-only)
+if [[ -n "$WORK_DIR" ]]; then
+  mkdir -p "$WORK_DIR"
+  ARGS+=(--work-dir "$WORK_DIR")
+fi
+ARGS+=("${EXTRA[@]+"${EXTRA[@]}"}")
+
+cd "$ROOT/backend"
+exec python3 manage.py evtx_action_parity "${ARGS[@]}"

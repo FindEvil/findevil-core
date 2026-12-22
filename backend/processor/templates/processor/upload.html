@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>File Processor - Upload</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        #drop-area {
+            border: 2px dashed #ccc;
+            border-radius: 20px;
+            width: 480px;
+            height: 200px;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 1.2em;
+            cursor: pointer;
+        }
+        #drop-area.highlight {
+            border-color: purple;
+            background-color: #f0f0f0;
+        }
+        #file-list {
+            margin-top: 20px;
+        }
+        .progress-bar {
+            height: 20px;
+            background-color: #4CAF50;
+            width: 0%;
+        }
+    </style>
+</head>
+<body>
+    <h1>Upload Compressed Files</h1>
+    <p>Supported file types: ZIP, 7z, RAR, TAR, GZIP, BZIP2, and drag an d drop!!</p>
+    <div id="drop-area">
+        <form id="upload-form" enctype="multipart/form-data">
+            {% csrf_token %}
+            <p>Drag and drop compressed files here or</p>
+            <input type="file" id="fileElem" name="file" multiple accept=".zip,.7z,.rar,.tar,.gz,.bz2" style="display:none">
+            <button type="button" id="fileSelect">Choose Files</button>
+        </form>
+    </div>
+    <div id="file-list"></div>
+    <button id="process-files" style="display: none;">Process Files</button>
+    <div id="progress-area"></div>
+
+    <script>
+        $(document).ready(function() {
+            function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+            const csrftoken = getCookie('csrftoken');
+
+            let dropArea = document.getElementById('drop-area');
+            let fileElem = document.getElementById('fileElem');
+            let fileSelect = document.getElementById('fileSelect');
+
+            fileSelect.addEventListener('click', function(e) {
+                if (fileElem) {
+                    fileElem.click();
+                }
+            });
+
+            fileElem.addEventListener('change', function(e) {
+                handleFiles(this.files);
+            });
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropArea.addEventListener(eventName, highlight, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropArea.addEventListener(eventName, unhighlight, false);
+            });
+
+            function highlight(e) {
+                dropArea.classList.add('highlight');
+            }
+
+            function unhighlight(e) {
+                dropArea.classList.remove('highlight');
+            }
+
+            dropArea.addEventListener('drop', handleDrop, false);
+
+            function handleDrop(e) {
+                let dt = e.dataTransfer;
+                let files = dt.files;
+                handleFiles(files);
+            }
+
+            function handleFiles(files) {
+                let formData = new FormData();
+                for (let i = 0; i < files.length; i++) {
+                    formData.append('file', files[i]);
+                }
+                uploadFiles(formData);
+            }
+
+            function uploadFiles(formData) {
+                $.ajax({
+                    url: '{% url "upload_file" %}',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    headers: {'X-CSRFToken': csrftoken},
+                    success: function(response) {
+                        displayFiles(response.files);
+                        $('#process-files').show();
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('Upload failed:', error);
+                    }
+                });
+            }
+
+            // Form submit handler
+            $('#upload-form').on('submit', function(e) {
+                e.preventDefault();
+                var formData = new FormData(this);
+                uploadFiles(formData);
+            });
+
+            $('#process-files').on('click', function() {
+                var fileIds = $('.file-item').map(function() {
+                    return $(this).data('id');
+                }).get();
+
+                $.ajax({
+                    url: '{% url "process_files" %}',
+                    type: 'POST',
+                    data: JSON.stringify({file_ids: fileIds}),
+                    contentType: 'application/json',
+                    headers: {'X-CSRFToken': csrftoken},
+                    success: function(response) {
+                        console.log('Processing started');
+                        $('#process-files').hide();
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('Processing failed:', error);
+                    }
+                });
+            });
+
+            function formatFileSize(bytes) {
+                if (bytes < 1024) return bytes + ' bytes';
+                else if (bytes < 1048576) return (bytes / 1024).toFixed(2) + ' KB';
+                else if (bytes < 1073741824) return (bytes / 1048576).toFixed(2) + ' MB';
+                else return (bytes / 1073741824).toFixed(2) + ' GB';
+            }
+
+            function displayFiles(files) {
+                var fileList = $('#file-list');
+                fileList.empty();
+                files.forEach(function(file) {
+                    var formattedSize = formatFileSize(file.size);
+                    fileList.append(`
+                        <div class="file-item" data-id="${file.id}">
+                            ${file.name} (${formattedSize}) - <span class="file-status">${file.status}</span>
+                            <div id="progress-${file.id}">
+                                <div class="progress-bar" style="width: 0%;"></div>
+                                <span class="progress-text">Pending</span>
+                            </div>
+                        </div>
+                    `);
+                });
+            }
+
+            // WebSocket connection for progress updates
+            var socket = new WebSocket('ws://' + window.location.host + '/ws/progress/');
+
+            socket.onmessage = function(e) {
+                var data = JSON.parse(e.data);
+                updateProgress(data.id, data.progress, data.status, data.error);
+            };
+
+            function updateProgress(fileId, progress, status, error) {
+                var fileItem = $(`.file-item[data-id="${fileId}"]`);
+                if (fileItem.length === 0) {
+                    return;  // File item doesn't exist, do nothing
+                }
+                var progressBar = fileItem.find('.progress-bar');
+                var progressText = fileItem.find('.progress-text');
+                var statusSpan = fileItem.find('.file-status');
+
+                progressBar.css('width', `${progress}%`);
+                progressText.text(`${status}: ${progress}%`);
+                statusSpan.text(status);
+
+                if (error) {
+                    fileItem.append(`<div class="error">${error}</div>`);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

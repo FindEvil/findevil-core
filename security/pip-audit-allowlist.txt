@@ -1,0 +1,14 @@
+# Documented audit waivers for verify.sh supply-chain gates.
+# Remove entries after dependency upgrades resolve the underlying CVE/GHSA.
+
+# diskcache 5.6.3 is pulled in by pySigma. No fixed release exists on PyPI
+# as of 2026-12-08 (latest is still 5.6.3). Default pickle serialization is
+# reachable only if an attacker can already write the on-disk cache directory.
+# Re-review by 2027-03-08, or sooner if pySigma drops diskcache or a fixed
+# diskcache release is published.
+CVE-2025-69872
+
+# Pillow 13.0.0 is the latest release on PyPI as of 2026-12-22. pip-audit began
+# reporting CVE-2026-137940 with no fixed version published yet. Re-review when
+# upstream ships a patched wheel (or drop this waiver after bumping Pillow).
+CVE-2026-137940

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "ntfs_extension_and_ransom_declarative",
+    "correlation_rule_basename": "win_ntfs_extension_burst_and_ransom_spray.yml",
+    "signal_fixtures": ["ntfs_extension_burst_signal.json", "ntfs_ransom_note_signal.json"],
+    "expect_promotion_rule_id": "a1b2c3d4-0001-4000-8000-000000000001"
+  },
+  {
+    "name": "staging_prefetch_amcache_declarative",
+    "correlation_rule_basename": "win_staging_execution_artifacts.yml",
+    "signal_fixtures": ["staging_prefetch_signal.json", "staging_amcache_signal.json"],
+    "expect_promotion_rule_id": "a1b2c3d4-0002-4000-8000-000000000002"
+  }
+]

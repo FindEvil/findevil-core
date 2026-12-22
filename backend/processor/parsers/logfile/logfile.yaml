@@ -1,0 +1,12 @@
+name: NTFS LogFile
+description: NTFS $LogFile transaction journal
+scan_type: REGEX
+pattern: (?i)^\$?LogFile(?:_.*)?$
+file_type: LOGFILE
+parser: logfile2es
+parser_params: '{input_file} {output_file}'
+
+# Additional metadata for UI
+artifact_type: logfile
+icon: File
+color: text-cyan-500

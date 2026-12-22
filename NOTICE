@@ -1,0 +1,18 @@
+Find Evil Core
+Copyright (C) 2026 Find Evil LLC
+
+This product includes software developed by Find Evil LLC
+(https://findevil.com/).
+
+Find Evil Core is licensed under the GNU Affero General Public License
+version 3, or (at your option) any later version. See the file LICENSE.
+
+Enterprise-only Find Evil Forensics modules are proprietary. See
+LICENSE-ENTERPRISE and LICENSING.md.
+
+This distribution includes third-party components under their own licenses.
+See THIRD_PARTY_LICENSES.md (generated inventory) and THIRD_PARTY_NOTICES.md
+(narrative notices for selected components). A short review of GPL, SSPL,
+ELv2, and related flags is in docs/licensing/dependency-review.md.
+
+Contact: support@findevil.com

@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-ocsf-field-catalog.schema.json",
+  "title": "OCSFFieldCatalog",
+  "description": "Machine-readable OCSF field catalog for one forensic artifact type. Normative companion to spec-design-ocsf-field-catalog.md. Serialized on disk as ocsf_catalog.yaml; served as JSON by the catalog API.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_type",
+    "title",
+    "ocsf_version",
+    "classes",
+    "objects",
+    "unmapped",
+    "uploader_fields",
+    "examples"
+  ],
+  "properties": {
+    "artifact_type": {
+      "type": "string",
+      "description": "Unique artifact type identifier (e.g. mft, evtx, shellbags). MUST match typical Elasticsearch type / uploader type literal.",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "title": {
+      "type": "string",
+      "description": "Human-readable artifact label.",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "ocsf_version": {
+      "type": "string",
+      "description": "OCSF schema version targeted by this catalog.",
+      "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+      "examples": ["1.7.0"]
+    },
+    "documentation_md": {
+      "type": "string",
+      "description": "Path to narrative OCSF_SCHEMA.md relative to the catalog file directory.",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-text emission rules for humans and agents (expansion rules, dual-class behavior, fallbacks)."
+    },
+    "classes": {
+      "type": "array",
+      "description": "OCSF classes emitted by this artifact type. Multi-class artifacts list all classes.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/classDescriptor"
+      }
+    },
+    "activity_mappings": {
+      "type": "array",
+      "description": "Optional mapping from artifact-native source values to OCSF activity_id.",
+      "items": {
+        "$ref": "#/$defs/activityMapping"
+      }
+    },
+    "event_dispatch": {
+      "type": "array",
+      "description": "Optional EVTX-style (channel, event_id) to class_uid dispatch rows.",
+      "items": {
+        "$ref": "#/$defs/eventDispatchEntry"
+      }
+    },
+    "objects": {
+      "type": "array",
+      "description": "Standard OCSF object field groups (file, actor, device, process, etc.). Empty array allowed if only classification + unmapped are used.",
+      "items": {
+        "$ref": "#/$defs/objectGroup"
+      }
+    },
+    "unmapped": {
+      "type": "array",
+      "description": "Fields stored under the OCSF unmapped object. path is relative to unmapped (e.g. reference_number, not unmapped.reference_number).",
+      "items": {
+        "$ref": "#/$defs/fieldDescriptor"
+      }
+    },
+    "uploader_fields": {
+      "type": "array",
+      "description": "Non-core fields added at Elasticsearch upload time. path is relative to event root (e.g. @timestamp, type, case_name).",
+      "items": {
+        "$ref": "#/$defs/fieldDescriptor"
+      }
+    },
+    "examples": {
+      "type": "array",
+      "description": "Sample OCSF JSON fixture paths relative to the catalog file directory. At least one required for the drift gate.",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      }
+    },
+    "dynamic_key_patterns": {
+      "type": "array",
+      "description": "ECMAScript / Python regex patterns matching sample keys that are allowed without an explicit field declaration. Prefer tight patterns. Paths use dot notation from event root (e.g. unmapped.optional_col).",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    }
+  },
+  "$defs": {
+    "classDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class_uid", "name"],
+      "properties": {
+        "class_uid": {
+          "type": "integer",
+          "description": "OCSF class_uid.",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "OCSF class display name.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "category_uid": {
+          "type": "integer",
+          "description": "OCSF category_uid when fixed for this class usage.",
+          "minimum": 0
+        },
+        "schema_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Link to schema.ocsf.io (or equivalent) for this class."
+        },
+        "description": {
+          "type": "string",
+          "description": "When this class is emitted for this artifact."
+        }
+      }
+    },
+    "activityMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "activity_id", "meaning"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Artifact-native source field or condition.",
+          "minLength": 1
+        },
+        "activity_id": {
+          "type": "integer",
+          "description": "OCSF activity_id.",
+          "minimum": 0
+        },
+        "meaning": {
+          "type": "string",
+          "description": "OCSF activity meaning label.",
+          "minLength": 1
+        },
+        "applies_to_class_uids": {
+          "type": "array",
+          "description": "If set, this mapping applies only to the listed class_uid values.",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "eventDispatchEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "event_id", "class_uid"],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "description": "Windows Event Log channel (or equivalent source stream).",
+          "minLength": 1
+        },
+        "event_id": {
+          "type": "integer",
+          "description": "Event ID within the channel.",
+          "minimum": 0
+        },
+        "class_uid": {
+          "type": "integer",
+          "description": "Target OCSF class_uid.",
+          "minimum": 1
+        },
+        "activity_id": {
+          "type": "integer",
+          "description": "Optional fixed activity_id for this dispatch row.",
+          "minimum": 0
+        },
+        "dossier_path": {
+          "type": "string",
+          "description": "Optional path to an event dossier directory or README relative to the catalog file directory.",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "objectGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "fields"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "OCSF object name at event root (e.g. file, actor, device, process, finding).",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string"
+        },
+        "applies_to_class_uids": {
+          "type": "array",
+          "description": "If set, this object group applies only to the listed class_uid values.",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "fields": {
+          "type": "array",
+          "description": "Field paths relative to this object (e.g. path, not file.path).",
+          "items": {
+            "$ref": "#/$defs/fieldDescriptor"
+          }
+        }
+      }
+    },
+    "fieldDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "type", "description", "required"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Dot-notation path relative to the enclosing object, unmapped, or event root (for uploader_fields). May include @ (e.g. @timestamp).",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "type": {
+          "type": "string",
+          "description": "Logical type hint for humans/agents (not a full JSON Schema type system).",
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "object",
+            "array",
+            "string_or_boolean",
+            "string_or_integer",
+            "unknown"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "description": "Concise field meaning and source.",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean",
+          "description": "If true, drift gate requires this path to appear in at least one example fixture (after path joining rules)."
+        },
+        "applies_to_class_uids": {
+          "type": "array",
+          "description": "If set, this field applies only to the listed class_uid values.",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "artifact_type": "mft",
+      "title": "Master File Table",
+      "ocsf_version": "1.7.0",
+      "documentation_md": "OCSF_SCHEMA.md",
+      "notes": "Each CSV row may expand into multiple File System Activity events.",
+      "classes": [
+        {
+          "class_uid": 1001,
+          "name": "File System Activity",
+          "category_uid": 1,
+          "schema_url": "https://schema.ocsf.io/1.7.0/classes/file_activity"
+        }
+      ],
+      "activity_mappings": [
+        {
+          "source": "FileNameCreated / StandardInfoCreated",
+          "activity_id": 1,
+          "meaning": "Create"
+        }
+      ],
+      "objects": [
+        {
+          "name": "file",
+          "fields": [
+            {
+              "path": "name",
+              "type": "string",
+              "description": "File or directory name",
+              "required": true
+            },
+            {
+              "path": "path",
+              "type": "string",
+              "description": "Full path",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "unmapped": [
+        {
+          "path": "reference_number",
+          "type": "string",
+          "description": "EntryId-Sequence for correlation",
+          "required": true
+        }
+      ],
+      "uploader_fields": [
+        {
+          "path": "@timestamp",
+          "type": "string",
+          "description": "ISO 8601 derived from time",
+          "required": true
+        },
+        {
+          "path": "type",
+          "type": "string",
+          "description": "Artifact type literal mft",
+          "required": true
+        }
+      ],
+      "examples": ["samples/sample_mft_ocsf.json"]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+name: Feature or parser request
+description: Suggest an improvement or new forensic artifact parser for Find Evil Core
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Multi-organization support, >3 teammates, SSO/cross-org RBAC, compliance audit exports, and HA clustering belong to hosted **Find Evil Forensics** ([findevil.com](https://findevil.com)), not Find Evil Core.
+        For general questions, use [GitHub Discussions](https://github.com/FindEvil/findevil-core/discussions).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What forensic workflow or artifact support would this help with?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe how you expect this to work in Find Evil Core.
+    validations:
+      required: true
+
+  - type: textarea
+    id: samples
+    attributes:
+      label: Public documentation or synthetic samples (if requesting a parser)
+      description: Link only to public specifications, open corpora, or synthetic fixtures. Never upload real evidence.
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Data safety confirmation
+      options:
+        - label: I confirm this request contains NO client, engagement, or live-malware data (only synthetic or public examples).
+          required: true

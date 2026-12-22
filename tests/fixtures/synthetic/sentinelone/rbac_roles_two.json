@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "id": "role-contoso-partial-endpoints",
+      "name": "Contoso Site Endpoints Partial"
+    },
+    {
+      "id": "role-contoso-no-view",
+      "name": "Contoso Restricted Viewer"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "id": "111222333446",
+      "uuid": "aaaaaaaa-bbbb-cccc-dddd-333333333333",
+      "computerName": "dc01.contoso.com",
+      "osName": "Windows Server 2022",
+      "osType": "windows",
+      "osArch": "64 bit",
+      "osVersion": "10.0.20348",
+      "domain": "contoso",
+      "externalIp": "192.0.2.3",
+      "lastIpToMgmt": "192.0.2.12",
+      "networkInterfaceInet": "192.0.2.12",
+      "networkStatus": "disconnected",
+      "agentVersion": "23.4.1.4",
+      "isActive": false,
+      "isDecommissioned": false,
+      "agentStatus": "inactive",
+      "lastActiveDate": "2026-11-15T08:00:00Z"
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "totalItems": 3
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "class_uid": 5007,
+  "type_uid": 500701,
+  "activity_id": 1,
+  "category_uid": 5,
+  "severity_id": 1,
+  "query_result_id": 1,
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Amcache Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "file": {
+    "type_id": 1,
+    "name": "svchost.exe",
+    "path": "c:\\windows\\system32\\svchost.exe",
+    "size": 55296,
+    "version": "10.0.19041.1",
+    "company_name": "Microsoft Corporation",
+    "hashes": [
+      {
+        "algorithm_id": 2,
+        "algorithm": "SHA-1",
+        "value": "75c5a97f521f760e32a4a9639a653eed862e9c61"
+      }
+    ]
+  },
+  "device": {
+    "name": "WS-01",
+    "hostname": "WS-01",
+    "type_id": 0
+  },
+  "time": 1609459200000,
+  "@timestamp": "2021-01-01T00:00:00.000Z",
+  "unmapped": {
+    "entry_kind": "inventory_application_file",
+    "format": "inventory",
+    "key_path": "Root\\InventoryApplicationFile\\svchost.exe|75c5a97f521f760e32a4a9639a653eed862e9c61",
+    "key_last_write": "2021-01-01T00:00:00Z",
+    "file_id_raw": "000075c5a97f521f760e32a4a9639a653eed862e9c61",
+    "program_id": "0000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "program_name": "Microsoft Windows Operating System",
+    "program_publisher": "Microsoft Corporation",
+    "link_date": "1997-01-10T22:26:24Z",
+    "binary_type": "pe64_amd64",
+    "product_name": "Microsoft® Windows® Operating System",
+    "is_os_component": true,
+    "hive_source": "primary",
+    "recovered_from_logs": false
+  },
+  "type": "amcache",
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "source_path": "/evidence/WS-01/Amcache.hve",
+  "hive_source": "primary",
+  "recovered_from_logs": false
+}

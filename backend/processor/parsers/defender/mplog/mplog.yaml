@@ -1,0 +1,41 @@
+name: MPLogs
+description: Windows Defender Microsoft Protection Logs
+scan_type: REGEX
+pattern: MP(Detection|Log)-\d{8}-\d{6}\.log$
+file_type: MPLOG
+parser: mplog
+parser_params: '{input_file} {output_file}'
+
+# Additional metadata for UI
+artifact_type: mplog
+icon: Shield
+color: text-blue-500
+
+fields:
+  - name: log_type
+    type: keyword
+    description: Type of MP log (Detection, Operational, Diagnostic)
+    
+  - name: timestamp
+    type: date
+    description: Event timestamp
+    
+  - name: event_type
+    type: keyword
+    description: Event type (DETECTION, SERVICE, VERSION, EstimatedImpact)
+    
+  - name: detection_type
+    type: keyword
+    description: Type of detection/malware
+    
+  - name: file_path
+    type: keyword
+    description: Affected file path
+    
+  - name: process_info
+    type: object
+    description: Process information
+    
+  - name: version_info
+    type: object
+    description: Version information for product/service/engine 

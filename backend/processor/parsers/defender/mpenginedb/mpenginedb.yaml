@@ -1,0 +1,7 @@
+name: MpEngineDb
+description: Microsoft Defender MpEngineDb (mpenginedb.db) path tags, ASR rule state, and file hashes
+scan_type: REGEX
+pattern: (?i)^mpenginedb\.db$
+file_type: MPENGINEDB
+parser: mpenginedb2es
+parser_params: '{input_file} {output_file}'

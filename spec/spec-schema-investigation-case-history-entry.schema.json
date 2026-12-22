@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-investigation-case-history-entry.schema.json",
+  "title": "InvestigationCaseHistoryEntry",
+  "description": "Summarized investigation history entry on an Investigation Case. Full tool traces remain on linked conversation/triage-job traces; this object stores narrative + pointers only (DEC-AI-020).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "sequence", "entry_type", "summary", "created_at"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonic per-case ordering (1-based)."
+    },
+    "entry_type": {
+      "type": "string",
+      "enum": [
+        "hypothesis",
+        "pivot",
+        "finding_review",
+        "tool_summary",
+        "conclusion",
+        "merge_note",
+        "human_note"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "description": "Summarized narrative of what the agent or human concluded or tried.",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "actor": {
+      "type": "string",
+      "enum": ["agent", "human"],
+      "description": "Who authored this entry."
+    },
+    "created_by": {
+      "type": "integer",
+      "nullable": true,
+      "description": "User id when actor=human; null when actor=agent."
+    },
+    "conversation_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional link to assistant conversation."
+    },
+    "triage_job_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "Optional link to Investigation Run / triage job."
+    },
+    "trace_pointer": {
+      "type": "object",
+      "description": "Optional pointer into an existing audit trace (not a full trace dump).",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["conversation_trace", "triage_job_trace"]
+        },
+        "event_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based index into the trace events array."
+        },
+        "tool_call_id": {
+          "type": "string",
+          "description": "Optional stable id when the trace event exposes one."
+        }
+      }
+    },
+    "citations": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "spec-schema-investigation-case.schema.json#/$defs/CaseCitation"
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+name: IIS web server logs
+description: Microsoft IIS W3C Extended and related log basenames
+scan_type: REGEX
+pattern: (?i)^(?:u_)?(?:ex|in|nc)\d{6,8}(?:_x)?\.log$|^(?:u_)?(?:extend|inetsv|ncsa)\d+(?:_x)?\.log$|^httperr\d+\.log$|\.ibl$
+file_type: IIS
+parser: iis2es
+parser_params: '{input_file} {output_file}'
+
+artifact_type: iis
+icon: Globe
+color: text-sky-500

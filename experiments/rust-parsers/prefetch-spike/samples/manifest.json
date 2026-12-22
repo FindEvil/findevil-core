@@ -1,0 +1,61 @@
+{
+  "description": "Public Windows Prefetch (.pf) samples for the #399 frnsc-prefetch vs libscca evaluation. Binaries are fetched into a gitignored cache and never committed. routing_golden/prefetch_*.bin fixtures are out of scope and do not count.",
+  "default_cache_dir": "cache",
+  "default_output_dir": "output",
+  "sources": {
+    "eric-zimmerman-prefetch": {
+      "repo": "https://github.com/EricZimmerman/Prefetch",
+      "via": "https://github.com/Sootmark/prefetch (tests/fixtures/pf/ez mirror)",
+      "commit": "11db25cfb6581aa84d3697d7dbc98d1497a75824",
+      "license": "MIT"
+    },
+    "plaso": {
+      "repo": "https://github.com/log2timeline/plaso",
+      "via": "https://github.com/Sootmark/prefetch (tests/fixtures/pf/plaso mirror)",
+      "commit": "11db25cfb6581aa84d3697d7dbc98d1497a75824",
+      "license": "Apache-2.0"
+    }
+  },
+  "samples": [
+    {
+      "id": "win7-cmd-format23",
+      "label": "Win7 format 23 (uncompressed SCCA)",
+      "format_version": 23,
+      "windows": "Windows 7",
+      "mam_compressed": false,
+      "source": "eric-zimmerman-prefetch",
+      "license": "MIT",
+      "repo_path": "tests/fixtures/pf/ez/Win7/CMD.EXE-4A81B364.pf",
+      "url": "https://raw.githubusercontent.com/Sootmark/prefetch/11db25cfb6581aa84d3697d7dbc98d1497a75824/tests/fixtures/pf/ez/Win7/CMD.EXE-4A81B364.pf",
+      "sha256": "9f24326ee9e9f50dfcd79bc7ee80b248d66edf591b2a3fa02d294a1c83403c39",
+      "upstream_note": "Eric Zimmerman Prefetch.Test/TestFiles/Win7 (MIT); redistributed under that license via Sootmark/prefetch fixtures."
+    },
+    {
+      "id": "win10-cmd-format30-mam",
+      "label": "Win10 format 30 (MAM-compressed)",
+      "format_version": 30,
+      "windows": "Windows 10",
+      "mam_compressed": true,
+      "source": "eric-zimmerman-prefetch",
+      "license": "MIT",
+      "repo_path": "tests/fixtures/pf/ez/Win10/CMD.EXE-D269B812.pf",
+      "url": "https://raw.githubusercontent.com/Sootmark/prefetch/11db25cfb6581aa84d3697d7dbc98d1497a75824/tests/fixtures/pf/ez/Win10/CMD.EXE-D269B812.pf",
+      "sha256": "0ef6ce683365dac64191608b47a74665ddec28eaae530ce2622900130c404077",
+      "upstream_note": "Eric Zimmerman Prefetch.Test/TestFiles/Win10 (MIT); redistributed under that license via Sootmark/prefetch fixtures."
+    },
+    {
+      "id": "win11-am-delta-format31-mam",
+      "label": "Win11 format 31 (MAM-compressed)",
+      "format_version": 31,
+      "windows": "Windows 11",
+      "mam_compressed": true,
+      "source": "plaso",
+      "license": "Apache-2.0",
+      "repo_path": "tests/fixtures/pf/plaso/AM_DELTA_PATCH_1.443.990.0.EX-7037CF86.pf",
+      "url": "https://raw.githubusercontent.com/Sootmark/prefetch/11db25cfb6581aa84d3697d7dbc98d1497a75824/tests/fixtures/pf/plaso/AM_DELTA_PATCH_1.443.990.0.EX-7037CF86.pf",
+      "sha256": "9a5ad5a3c56ec67fb2f785e1f75366a642a2ea552694f5016cc8191cf3f49861",
+      "upstream_note": "plaso test data (Apache-2.0); redistributed under that license via Sootmark/prefetch fixtures. PECmd oracle labels Version=Windows 11."
+    }
+  ],
+  "unavailable": []
+}

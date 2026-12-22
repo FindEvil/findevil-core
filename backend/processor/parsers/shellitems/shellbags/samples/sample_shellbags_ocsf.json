@@ -1,0 +1,60 @@
+{
+  "class_uid": 1001,
+  "type_uid": 100114,
+  "activity_id": 14,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1704192686000,
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "file": {
+    "name": "Documents",
+    "path": "C:/Users/jdoe/Documents",
+    "type_id": 2,
+    "created_time": 1704100000000,
+    "modified_time": 1704192000000,
+    "accessed_time": 1704192686000
+  },
+  "actor": {
+    "user": {
+      "name": "jdoe"
+    }
+  },
+  "is_deleted": false,
+  "recovered_from_logs": false,
+  "unmapped": {
+    "shell_type": "Directory",
+    "navigation_path": "Desktop\\My Computer\\C:\\Users\\jdoe\\Documents",
+    "mft_entry": 12345,
+    "mft_sequence": 2,
+    "mft_reference": "12345-2",
+    "mru_position": 0,
+    "child_bags_count": 3,
+    "has_extension_blocks": true,
+    "has_been_explored": true,
+    "extension_block_count": 1,
+    "miscellaneous": "NTFS file system",
+    "registry_key": "BagClass.dat\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bag\\Bag\\...",
+    "registry_value": "0",
+    "registry_data": "0",
+    "registry_modified_time": 1704192686000,
+    "is_deleted": false,
+    "recovered_from_logs": false
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil ShellBags Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-01-02T10:51:26.000Z",
+  "type": "shellbags",
+  "case_name": "demo_case",
+  "system_name": "demo_system"
+}

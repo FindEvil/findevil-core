@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# Fast pre-push gate — catch style and unit failures before CI burns image/e2e minutes.
+#
+# Runs: ruff check, ruff format --check, frontend lint + typecheck, quick unit tests
+# (frontend vitest + Django manage.py test with SQLite).
+#
+# For the full SDD gate (audits, production build, OCSF drift), use ./scripts/verify.sh.
+#
+# Prerequisites:
+#   - Frontend: cd frontend/findevilanalyzer && npm ci
+#   - Backend deps: ./backend/install-requirements.sh (or pip -r requirements.txt)
+#   - Dev tools: pip install -r requirements-dev.txt  (ruff)
+#
+# Usage:
+#   make check
+#   ./scripts/check
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+FRONTEND="${ROOT}/frontend/findevilanalyzer"
+BACKEND="${ROOT}/backend"
+
+log() {
+  printf '\n==> %s\n' "$1"
+}
+
+require_frontend_deps() {
+  if [[ ! -d "${FRONTEND}/node_modules" ]]; then
+    echo "error: ${FRONTEND}/node_modules not found. Run: cd frontend/findevilanalyzer && npm ci" >&2
+    exit 1
+  fi
+}
+
+require_ruff() {
+  if ! python3 -m ruff --version >/dev/null 2>&1; then
+    log "Installing ruff (from requirements-dev.txt)"
+    python3 -m pip install -q -r "${ROOT}/requirements-dev.txt"
+  fi
+}
+
+log "Backend: ruff check"
+require_ruff
+(
+  cd "${BACKEND}"
+  python3 -m ruff check .
+)
+
+log "Backend: ruff format --check"
+(
+  cd "${BACKEND}"
+  python3 -m ruff format --check .
+)
+
+log "Frontend: ESLint"
+require_frontend_deps
+(
+  cd "${FRONTEND}"
+  npm run lint
+)
+
+log "Frontend: TypeScript typecheck"
+(
+  cd "${FRONTEND}"
+  npx tsc --noEmit
+)
+
+log "Frontend: unit tests (vitest)"
+(
+  cd "${FRONTEND}"
+  npm run test
+)
+
+log "Infra: plan_guard, cost_summary, cfn-lint, terraform validate"
+(
+  cd "${ROOT}/scripts"
+  python3 -m unittest test_plan_guard.py test_cost_summary.py test_footprint_cost.py test_host_bootstrap.py test_terraform_footprint_static.py
+)
+shopt -s nullglob
+bootstrap_cfn=("${ROOT}"/infra/bootstrap/*-bootstrap.yaml)
+shopt -u nullglob
+if [[ ${#bootstrap_cfn[@]} -gt 0 ]]; then
+  python3 -m pip install -q "cfn-lint>=1.22.0"
+  # pip installs cfn-lint into ~/.local/bin on many images.
+  export PATH="${HOME}/.local/bin:${PATH}"
+  cfn-lint "${bootstrap_cfn[@]}"
+  if ! command -v terraform >/dev/null 2>&1; then
+    log "Installing Terraform 1.10.5 for infra validate"
+    curl -fsSL -o /tmp/terraform.zip \
+      "https://releases.hashicorp.com/terraform/1.10.5/terraform_1.10.5_linux_amd64.zip"
+    unzip -qo /tmp/terraform.zip -d /tmp
+    export PATH="/tmp:${PATH}"
+  fi
+  (
+    cd "${ROOT}/infra/terraform"
+    terraform fmt -check -recursive
+    terraform init -backend=false
+    terraform validate
+    terraform test
+  )
+fi
+
+log "Compose: Elasticsearch platform guard (arm64 prod)"
+(
+  cd "${ROOT}"
+  python3 scripts/check_compose_elasticsearch_platform.py
+  python3 scripts/check_compose_prod_data_paths.py
+  python3 scripts/check_compose_prod_sso_env.py
+  python3 -m unittest discover -s scripts -p "test_check_compose_prod_sso_env.py"
+  python3 scripts/check_compose_aws_prod_integration_env.py
+  python3 -m unittest discover -s scripts -p "test_check_compose_aws_prod_integration_env.py"
+  python3 -m unittest discover -s scripts -p "test_bootstrap_secrets_fernet.py"
+  python3 -m unittest discover -s scripts -p "test_prod_sync_host_secrets.py"
+  python3 scripts/check_elasticsearch_client_construction.py
+  python3 -m unittest discover -s scripts -p "test_check_compose_elasticsearch_platform.py"
+  python3 -m unittest discover -s scripts -p "test_check_elasticsearch_client_construction.py"
+  python3 -m unittest discover -s scripts -p "test_check_arm64_native.py"
+  python3 -m unittest discover -s scripts -p "test_prod_backup_snapshot.py"
+  python3 -m unittest discover -s scripts -p "test_prod_common.py"
+  python3 scripts/lint_data_safety.py
+  python3 -m unittest discover -s scripts -p "test_lint_data_safety.py"
+  python3 scripts/check_prod_bundle_no_registry_creds.py
+  python3 -m unittest discover -s scripts -p "test_check_prod_bundle_no_registry_creds.py"
+  ./scripts/prod/fake-prod-drill.sh quick
+  python3 -m unittest discover -s scripts -p "test_render_release_bundle.py"
+  python3 scripts/check_aws_prod_runbook.py
+  python3 -m unittest discover -s scripts -p "test_check_aws_prod_runbook.py"
+)
+
+log "No client evidence / oversized tracked blobs"
+(
+  cd "${ROOT}"
+  python3 scripts/check_no_client_evidence.py
+)
+
+log "Product-fact declaration parser and payload builder"
+(
+  cd "${ROOT}/scripts"
+  python3 -m unittest test_check_no_client_evidence.py
+  if [[ -f "${ROOT}/scripts/test_product_fact_declaration.py" ]]; then
+    python3 -m unittest test_product_fact_declaration.py
+  fi
+)
+
+log "Core export allowlist / denylist matcher"
+(
+  cd "${ROOT}/scripts"
+  python3 -m unittest test_check_enterprise_leaks.py
+  if [[ -f "${ROOT}/scripts/test_export_core.py" ]]; then
+    python3 -m unittest test_export_core.py
+  fi
+  python3 check_enterprise_leaks.py --static
+  if [[ -f "${ROOT}/scripts/check_core_readiness.py" ]]; then
+    python3 -m unittest test_check_core_readiness.py
+    python3 check_core_readiness.py
+  fi
+  if [[ -f "${ROOT}/scripts/check_release_hygiene.py" ]]; then
+    python3 -m unittest test_check_release_hygiene.py
+    python3 check_release_hygiene.py
+  fi
+  if [[ -f "${ROOT}/scripts/check_community_docs.py" ]]; then
+    python3 -m unittest test_check_community_docs.py
+    python3 check_community_docs.py
+  fi
+)
+
+log "Backend: Django unit tests (SQLite)"
+export REDIS_HOST="${REDIS_HOST:-127.0.0.1}"
+export DJANGO_USE_SQLITE_TESTS=1
+(
+  cd "${BACKEND}"
+  python3 manage.py test
+)
+
+log "Registry spike: cargo test --offline"
+REGISTRY_SPIKE="${ROOT}/experiments/rust-parsers/registry-spike"
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "skip: cargo not found; registry-spike tests not run"
+elif [[ ! -d "${REGISTRY_SPIKE}" ]]; then
+  echo "skip: ${REGISTRY_SPIKE} missing; registry-spike tests not run"
+else
+  (
+    cd "${REGISTRY_SPIKE}"
+    cargo test --offline
+  )
+  log "Registry spike: offline harness failure + compare_jsonl tests"
+  (
+    cd "${REGISTRY_SPIKE}/scripts"
+    python3 -m unittest test_compare_jsonl -v
+    chmod +x test_harness_failures.sh run-harness.sh
+    ./test_harness_failures.sh
+  )
+fi
+
+log "Pre-push checks passed. (Full gate: ./scripts/verify.sh)"

@@ -1,0 +1,25 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Security",
+      "Computer": "WS-01.contoso.com",
+      "EventID": 4948,
+      "EventRecordID": 2203,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-Security-Auditing"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:42:00.000000Z"
+        }
+      }
+    },
+    "EventData": {
+      "ProfileChanged": "Public",
+      "RuleId": "{bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb}",
+      "RuleName": "Temp Allow"
+    }
+  }
+}
