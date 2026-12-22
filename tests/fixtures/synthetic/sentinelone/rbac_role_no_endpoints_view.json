@@ -1,0 +1,25 @@
+{
+  "data": {
+    "id": "role-contoso-no-view",
+    "name": "Contoso Restricted Viewer",
+    "permissions": [
+      {
+        "title": "Endpoints",
+        "value": false,
+        "permissions": [
+          { "title": "View", "value": false },
+          { "title": "View Agents", "value": false },
+          { "title": "File Fetch", "value": false }
+        ]
+      },
+      {
+        "title": "Remote Shell",
+        "value": false
+      },
+      {
+        "title": "Alerts",
+        "value": false
+      }
+    ]
+  }
+}

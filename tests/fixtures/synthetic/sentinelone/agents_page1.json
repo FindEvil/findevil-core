@@ -1,0 +1,47 @@
+{
+  "data": [
+    {
+      "id": "111222333444",
+      "uuid": "aaaaaaaa-bbbb-cccc-dddd-111111111111",
+      "computerName": "WS-01",
+      "osName": "Windows 11 Pro",
+      "osType": "windows",
+      "osArch": "ARM64",
+      "osVersion": "10.0.22631",
+      "domain": "contoso",
+      "externalIp": "192.0.2.1",
+      "lastIpToMgmt": "192.0.2.10",
+      "networkInterfaceInet": "192.0.2.10",
+      "networkStatus": "connected",
+      "agentVersion": "23.4.2.12",
+      "isActive": true,
+      "isDecommissioned": false,
+      "agentStatus": "active",
+      "lastActiveDate": "2026-12-01T10:00:00Z",
+      "lastLoggedInUserName": "alice"
+    },
+    {
+      "id": "111222333445",
+      "uuid": "aaaaaaaa-bbbb-cccc-dddd-222222222222",
+      "computerName": "HOST-A",
+      "osName": "Windows 10",
+      "osType": "windows",
+      "osArch": "64 bit",
+      "osVersion": "10.0.19045",
+      "domain": "contoso",
+      "externalIp": "192.0.2.2",
+      "lastIpToMgmt": "192.0.2.11",
+      "networkInterfaceInet": "192.0.2.11",
+      "networkStatus": "connected",
+      "agentVersion": "23.4.2.12",
+      "isActive": true,
+      "isDecommissioned": false,
+      "agentStatus": "active",
+      "lastActiveDate": "2026-12-02T11:00:00Z"
+    }
+  ],
+  "pagination": {
+    "nextCursor": "SYNTHETIC-CURSOR-PAGE-2",
+    "totalItems": 3
+  }
+}

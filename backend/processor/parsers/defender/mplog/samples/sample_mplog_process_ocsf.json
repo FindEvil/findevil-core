@@ -1,0 +1,45 @@
+{
+  "class_uid": 1007,
+  "type_uid": 100701,
+  "activity_id": 1,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1704192686000,
+  "process": {
+    "name": "powershell.exe",
+    "pid": "1234",
+    "command_line": "Get-Process"
+  },
+  "observables": [
+    {
+      "type_id": 15,
+      "value": "1234"
+    }
+  ],
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "unmapped": {
+    "event_type": "CommandLine",
+    "log_type": "mplog",
+    "artifact_type": "mplog",
+    "engine": "command line",
+    "executable": "powershell.exe",
+    "full_command": "Get-Process"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Defender MP Log Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-01-02T10:51:26.000Z",
+  "type": "defender",
+  "case_name": "demo_case",
+  "system_name": "demo_system"
+}

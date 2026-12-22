@@ -1,0 +1,601 @@
+openapi: 3.0.3
+info:
+  title: Investigation Leads API
+  version: 1.0.0
+  description: |
+    Phase 2 org-scoped Investigation Lead / Hypothesis objects: human CRUD, accept/dismiss,
+    citations, and optional search pivots for search-triage deep-links.
+
+    Architecture: [spec-architecture-investigation-ai.md](spec-architecture-investigation-ai.md)
+    UI: [spec-design-investigation-leads-ui.md](spec-design-investigation-leads-ui.md)
+    Copilot propose tool: [spec-api-investigation-assistant.openapi.yaml](spec-api-investigation-assistant.openapi.yaml)
+    (`propose_lead` only — full CRUD is this document).
+    Phase 4 cases (optional link): [spec-api-investigation-cases.openapi.yaml](spec-api-investigation-cases.openapi.yaml)
+
+    **Authentication:** JWT Bearer or Django session (`IsAuthenticated`).
+    **Authorization:** `check_org_access` plus the same dual feature flags as Phase 1:
+    - global `investigation_ai_global_enabled`
+    - per-org `organization.investigation_ai_enabled`
+    Both MUST be true or endpoints return 403 `investigation_ai_disabled`.
+    Staff/support rules match Phase 1 (org membership or existing staff org access patterns).
+
+    **Tenant isolation:** All leads are scoped by `organization_id` on the path. Cross-org
+    read/write is FORBIDDEN. Aligns with spec-infrastructure-pilot-tenant-isolation.md
+    (REQ-TEN-008).
+
+    **Security (leads ≠ detections):**
+    - Leads MUST be stored in the application database (Postgres).
+    - Implementations MUST NOT index leads into Elasticsearch detection-findings (or any
+      production findings) indices.
+    - Lead list/detail MUST NOT be merged into `GET .../detection-findings/` responses.
+    - AI `propose_lead` creates `status=proposed` only; propose ≠ accept.
+    - Silent TP/FP closing of findings is FORBIDDEN.
+
+    **Phase 1 preserved:** Conversation/read-only tools remain intact. This API does not
+    replace or weaken the Phase 1 assistant.
+
+    **Out of scope (Phase 2 MVP):** Investigation Notes, Investigation Run, disposition
+    labels (`tp`/`fp`/`tp_benign`/`needs_more_data`), Celery triage, MCP, hard-delete of leads.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: InvestigationLeads
+    description: Org-scoped lead / hypothesis CRUD and lifecycle
+
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+
+paths:
+  /organizations/{org_id}/investigation-leads/:
+    get:
+      tags: [InvestigationLeads]
+      summary: List investigation leads for an organization
+      operationId: listInvestigationLeads
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeadStatus"
+          description: Filter by lifecycle status
+        - name: source
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeadSource"
+          description: Filter by creation source
+        - name: conversation_id
+          in: query
+          schema:
+            type: string
+          description: Optional filter to leads proposed from a conversation
+        - name: needs_review
+          in: query
+          schema:
+            type: boolean
+          description: |
+            Phase 5. When true, return proposed ai_proposed leads at or above org playbook
+            review_severity_threshold (auto-triage human review queue).
+        - name: from_auto_triage
+          in: query
+          schema:
+            type: boolean
+          description: Phase 5. When true, only leads created by after_detections triage jobs
+      responses:
+        "200":
+          description: Paginated lead list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [InvestigationLeads]
+      summary: Create a lead (human)
+      description: |
+        Creates a lead with `source=human_created` and `status=accepted`.
+        Sets `accepted_by` / `accepted_at` to the creating user.
+      operationId: createInvestigationLead
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadCreateRequest"
+            examples:
+              with_pivot:
+                value:
+                  title: "Suspicious PowerShell on WS-01"
+                  summary: "Hypothesis: encoded PowerShell may indicate lateral movement."
+                  citations:
+                    - type: finding
+                      id: "find_1"
+                      organization_id: 6
+                      label: "Suspicious PowerShell"
+                    - type: system
+                      id: "42"
+                      organization_id: 6
+                      label: "WS-01"
+                  search_pivot:
+                    query: "process.name:powershell AND host.name:WS-01"
+                    indices: ["evtx"]
+      responses:
+        "201":
+          description: Lead created (accepted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-leads/{lead_id}/:
+    get:
+      tags: [InvestigationLeads]
+      summary: Get a lead by id
+      operationId: getInvestigationLead
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/LeadId"
+      responses:
+        "200":
+          description: Lead detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [InvestigationLeads]
+      summary: Update mutable lead fields
+      description: |
+        Allowed when `status` is `proposed` or `accepted`.
+        Updates to `dismissed` leads return 409 `lead_already_terminal`.
+        Does not change `status`, `source`, or accept/dismiss audit fields.
+      operationId: updateInvestigationLead
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/LeadId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadUpdateRequest"
+      responses:
+        "200":
+          description: Lead updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-leads/{lead_id}/accept/:
+    post:
+      tags: [InvestigationLeads]
+      summary: Accept a proposed lead
+      description: |
+        Transitions `proposed` → `accepted`. Sets `accepted_by` / `accepted_at`.
+
+        **Idempotency:** If the lead is already `accepted`, return 200 with the same resource.
+        If `dismissed`, return 409 `invalid_state_transition`.
+      operationId: acceptInvestigationLead
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/LeadId"
+      responses:
+        "200":
+          description: Lead accepted (or already accepted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organizations/{org_id}/investigation-leads/{lead_id}/dismiss/:
+    post:
+      tags: [InvestigationLeads]
+      summary: Dismiss a lead
+      description: |
+        Transitions `proposed` or `accepted` → `dismissed`. Sets `dismissed_by` / `dismissed_at`.
+        Optional body may include `dismiss_reason`.
+
+        **Idempotency:** If the lead is already `dismissed`, return 200 with the same resource.
+        No reopen from `dismissed` in Phase 2 MVP.
+      operationId: dismissInvestigationLead
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/LeadId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadDismissRequest"
+      responses:
+        "200":
+          description: Lead dismissed (or already dismissed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Organization id (legacy case id)
+    LeadId:
+      name: lead_id
+      in: path
+      required: true
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Authenticated but not allowed (org mismatch / unassigned)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            org_forbidden:
+              value:
+                code: organization_forbidden
+                detail: You do not have access to this organization.
+    InvestigationAiDisabled:
+      description: Feature flag gate failed (or org forbidden when same shape is used)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            disabled:
+              value:
+                code: investigation_ai_disabled
+                detail: Investigation AI is not enabled for this organization.
+            org_forbidden:
+              value:
+                code: organization_forbidden
+                detail: You do not have access to this organization.
+    NotFound:
+      description: Organization or lead not found (or cross-org id treated as not found)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            not_found:
+              value:
+                code: not_found
+                detail: Lead not found.
+    BadRequest:
+      description: Invalid request body
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            validation:
+              value:
+                code: validation_error
+                detail: title is required.
+    Conflict:
+      description: Illegal lifecycle transition or terminal lead
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalid_transition:
+              value:
+                code: invalid_state_transition
+                detail: Cannot accept a dismissed lead.
+            terminal:
+              value:
+                code: lead_already_terminal
+                detail: Dismissed leads cannot be updated.
+
+  schemas:
+    Error:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+          description: |
+            Stable error code. Phase 2 uses Phase 1 codes where applicable:
+            `investigation_ai_disabled`, `organization_forbidden`, `validation_error`,
+            `not_found`, plus `invalid_state_transition`, `lead_already_terminal`.
+        detail:
+          type: string
+
+    LeadStatus:
+      type: string
+      enum: [proposed, accepted, dismissed]
+
+    LeadSource:
+      type: string
+      enum: [ai_proposed, human_created]
+
+    LeadCitation:
+      type: object
+      description: Citation-compatible with Phase 1 assistant Citation schema
+      required: [type, id, organization_id]
+      properties:
+        type:
+          type: string
+          enum: [finding, document, identity, system, detection_run, other]
+        id:
+          type: string
+          description: Finding id, ES doc id, identity id, system id, etc.
+        index:
+          type: string
+          description: Required when type=document
+        label:
+          type: string
+        organization_id:
+          type: integer
+        url_hint:
+          type: string
+          description: Optional relative UI path hint for the frontend
+
+    SearchPivot:
+      type: object
+      description: |
+        Deep-link payload for org search-triage. Frontend SHOULD navigate to
+        `/organization/{orgId}/search-triage?q={query}` (URL-encoded). Optional
+        `indices` is a hint when the UI supports index selection; server does not
+        execute the pivot on write.
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Prefill for search-triage `q` query parameter
+        indices:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 128
+          description: Optional allowlisted index names (hint only)
+
+    LeadCreateRequest:
+      type: object
+      required: [title, summary]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        citations:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/LeadCitation"
+        search_pivot:
+          $ref: "#/components/schemas/SearchPivot"
+
+    LeadUpdateRequest:
+      type: object
+      description: Partial update; omit fields to leave unchanged
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        citations:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/LeadCitation"
+        search_pivot:
+          allOf:
+            - $ref: "#/components/schemas/SearchPivot"
+          nullable: true
+          description: Set to null to clear the pivot
+
+    LeadDismissRequest:
+      type: object
+      properties:
+        dismiss_reason:
+          type: string
+          maxLength: 500
+
+    Lead:
+      type: object
+      required:
+        - id
+        - organization_id
+        - title
+        - summary
+        - status
+        - source
+        - citations
+        - created_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+        organization_id:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        status:
+          $ref: "#/components/schemas/LeadStatus"
+        source:
+          $ref: "#/components/schemas/LeadSource"
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeadCitation"
+        search_pivot:
+          allOf:
+            - $ref: "#/components/schemas/SearchPivot"
+          nullable: true
+        conversation_id:
+          type: string
+          nullable: true
+          description: Set when proposed via propose_lead from a conversation
+        created_by:
+          type: integer
+          description: User id (human creator or system user for AI propose if applicable)
+        accepted_by:
+          type: integer
+          nullable: true
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        dismissed_by:
+          type: integer
+          nullable: true
+        dismissed_at:
+          type: string
+          format: date-time
+          nullable: true
+        dismiss_reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LeadListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+          example:
+            - id: "lead_1"
+              organization_id: 6
+              title: "Suspicious PowerShell on WS-01"
+              summary: "Hypothesis: encoded PowerShell may indicate lateral movement."
+              status: proposed
+              source: ai_proposed
+              citations:
+                - type: finding
+                  id: "find_1"
+                  organization_id: 6
+              search_pivot:
+                query: "process.name:powershell AND host.name:WS-01"
+              conversation_id: "conv_1"
+              created_by: 1
+              accepted_by: null
+              accepted_at: null
+              dismissed_by: null
+              dismissed_at: null
+              dismiss_reason: null
+              created_at: "2026-07-18T18:00:00Z"
+              updated_at: "2026-07-18T18:00:00Z"

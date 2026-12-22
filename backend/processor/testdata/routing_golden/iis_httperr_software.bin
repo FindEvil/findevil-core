@@ -1,0 +1,4 @@
+#Software: Microsoft HTTP API 2.0
+#Version: 1.0
+#Date: 2024-01-15 00:00:00
+#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri sc-status s-siteid s-reason s-queuename

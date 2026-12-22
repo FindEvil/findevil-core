@@ -1,0 +1,7 @@
+name: Memory image
+description: Windows raw or crash memory captures analyzed with MemProcFS
+scan_type: REGEX
+pattern: (?i)\.(raw|mem|vmem|dmp)$
+file_type: MEMORY
+parser: memory2es
+parser_params: '{input_file} {output_file}'

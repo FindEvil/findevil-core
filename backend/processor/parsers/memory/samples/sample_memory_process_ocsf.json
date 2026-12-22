@@ -1,0 +1,52 @@
+{
+  "class_uid": 1007,
+  "category_uid": 1,
+  "activity_id": 1,
+  "type_uid": 100701,
+  "severity_id": 1,
+  "kind": "process",
+  "capture_time_known": true,
+  "time": 1119715200000,
+  "process": {
+    "pid": 628,
+    "name": "lsass.exe",
+    "command_line": "C:\\WINDOWS\\system32\\lsass.exe",
+    "created_time": 1119715200000,
+    "file": {
+      "path": "C:\\WINDOWS\\system32\\lsass.exe"
+    },
+    "parent_process": {
+      "pid": 480
+    }
+  },
+  "actor": {
+    "user": {
+      "uid": "S-1-5-18"
+    }
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Memory Parser (memprocfs)",
+      "vendor_name": "Find Evil",
+      "version": "5.19.5"
+    },
+    "profiles": ["host"]
+  },
+  "unmapped": {
+    "kind": "process",
+    "processed_file_id": 42,
+    "image_sha256": "c4aeeb1b461378eef796944884d1d60adaa99cbae4d035923c144b08deee1e6e",
+    "engine": "memprocfs",
+    "engine_version": "5.19.5",
+    "os_build": "2600"
+  },
+  "@timestamp": "2005-06-25T16:00:00+00:00",
+  "type": "memory",
+  "case_name": "contoso",
+  "system_name": "WS-01"
+}

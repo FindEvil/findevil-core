@@ -1,0 +1,97 @@
+artifact_type: console_history
+title: PowerShell Console History
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Each console history line becomes a Process Activity Launch event for powershell.exe.
+  Only the last command receives a real execution-adjacent timestamp (MFT StandardInfoLastModified).
+  Earlier commands use a sentinel epoch @timestamp with execution_time_unknown=true.
+classes:
+  - class_uid: 1007
+    name: Process Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/process_activity
+activity_mappings:
+  - source: console history line
+    activity_id: 1
+    meaning: Launch
+objects:
+  - name: process
+    fields:
+      - path: name
+        type: string
+        description: Always powershell.exe
+        required: true
+      - path: command_line
+        type: string
+        description: Command from ConsoleHost_history.txt
+        required: true
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Device name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+  - name: actor
+    fields:
+      - path: user.name
+        type: string
+        description: Windows username extracted from path when available
+        required: false
+unmapped:
+  - path: source_file
+    type: string
+    description: Relative path to ConsoleHost_history.txt
+    required: true
+  - path: file_path
+    type: string
+    description: Full relative file path
+    required: true
+  - path: file_name
+    type: string
+    description: Basename of history file
+    required: true
+  - path: file_extension
+    type: string
+    description: File extension
+    required: false
+  - path: artifact_type
+    type: string
+    description: Literal console_history
+    required: true
+  - path: command_index
+    type: integer
+    description: 1-based order of command in the history file (oldest first)
+    required: true
+  - path: is_last_command
+    type: boolean
+    description: True for the most recent command in the file
+    required: true
+  - path: execution_time_unknown
+    type: boolean
+    description: True when no per-command execution time is available (sentinel @timestamp)
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time; sentinel 1970-01-01 when execution_time_unknown
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal console_history
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_console_history_ocsf.json
+  - samples/sample_console_history_ocsf_unknown_time.json

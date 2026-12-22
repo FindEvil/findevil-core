@@ -1,0 +1,33 @@
+title: Baseline Hunt — Encoded PowerShell script block (4103/4104)
+id: d0a9e031-7569-5b8a-8bee-90ff4e698c97
+status: stable
+description: >
+  First-pass triage hunt for encoded/staged PowerShell in script block logging.
+  HM-2b baseline family 4104_encoded.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: evtx
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - baseline.family.4104_encoded
+detection:
+  selection_channel:
+    metadata.event_code:
+      - "4103"
+      - "4104"
+      - 4103
+      - 4104
+  selection_encoded:
+    search_blob|contains:
+      - EncodedCommand
+      - FromBase64String
+      - 'IEX '
+      - Invoke-Expression
+      - DownloadString
+  condition: selection_channel and selection_encoded
+falsepositives:
+  - Legitimate installers with embedded Base64 (rare in 4104)
+level: medium

@@ -1,0 +1,76 @@
+{
+  "description": "Public NTFS samples for disk-image work (#508–#511, #539). Binaries are fetched into .cache/disk-images/ and never committed. MBR layout (type 0x07 at LBA 128) is used by partition detection (#510) and $MFT listing (#511). GPT coverage is synthetic in unit tests. Independent listing fixture: expected-listing-msuhanov-ntfs-lastaccess.json (dfir-ntfs dump, no TSK). Digital Corpora E01s are used by container metadata (#539).",
+  "samples": [
+    {
+      "id": "msuhanov-ntfs-lastaccess",
+      "kind": "public_raw_gz",
+      "url": "https://raw.githubusercontent.com/msuhanov/ntfs-samples/7bdf2b0e61f6d376553fdcbbe8c147b04291c9b8/ntfs-lastaccess.raw.gz",
+      "commit": "7bdf2b0e61f6d376553fdcbbe8c147b04291c9b8",
+      "license": "CC0-1.0",
+      "license_url": "https://github.com/msuhanov/ntfs-samples/blob/master/License.txt",
+      "sha256_gz": "e5173daef791e8dd0a6ad8d873e90384bc8b0ff48adbec4b6c377e32ec663179",
+      "sha256_raw": "dcc6d5b444909d973cd6982803596d9b2c80dbf4fb18f8853e71e52d6847f146",
+      "volume_offset_bytes": 65536,
+      "notes": "MBR + one type-0x07 NTFS partition at LBA 128. Contains /test/1.txt. Used for the dfir-ntfs stream reader proof."
+    }
+  ],
+  "digital_corpora_e01": [
+    {
+      "id": "ntfs1-gen0",
+      "filename": "ntfs1-gen0.E01",
+      "url": "https://downloads.digitalcorpora.org/corpora/drives/nps-2009-ntfs1/ntfs1-gen0.E01",
+      "sha256": "96e525f53d50f986461151f8e9c07588633215477a6b8a3f744b2eeebe512460",
+      "media_size_bytes": 516554752,
+      "acquisition_date_recorded": "Fri Feb 22 10:53:50 2013",
+      "notes": "Bare NTFS. Acquisition date as recorded in the header (Spec v2 / #539); labeled time zone not recorded."
+    },
+    {
+      "id": "nps-2009-canon2-gen6",
+      "filename": "nps-2009-canon2-gen6.E01",
+      "url": "https://downloads.digitalcorpora.org/corpora/drives/nps-2009-canon2/nps-2009-canon2-gen6.E01",
+      "sha256": "10483722d84e0cefcb693b11dea2d32dbd3ad2f06f8c9656688c8c730fe41579",
+      "media_size_bytes": 31129600,
+      "bytes_per_sector": 512,
+      "notes": "MBR + FAT16. Media 31,129,600 bytes, 512-byte sectors (#539)."
+    }
+  ],
+  "derived_from_public_raw": [
+    "e01",
+    "vhd",
+    "vhdx",
+    "vmdk",
+    "split_raw"
+  ],
+  "derived_from_synthetic": [
+    "e01",
+    "vhd",
+    "vhdx",
+    "vmdk",
+    "split_raw",
+    "multi_e01",
+    "split_vmdk"
+  ],
+  "synthetic": {
+    "id": "synthetic-tiny-ntfs",
+    "size_bytes": 16777216,
+    "volume_offset_bytes": 0,
+    "label": "CONTOSO",
+    "notes": "Built with mkntfs -F -Q (no mount) and ntfscp; placeholder host WS-01 content only. Also derives multi-segment E01 and two-file VMDK for #509 reader tests."
+  },
+  "candidates_reviewed": [
+    {
+      "name": "msuhanov/ntfs-samples",
+      "url": "https://github.com/msuhanov/ntfs-samples",
+      "terms": "CC0-1.0 (except License.txt and embedded boot code)",
+      "chosen": true,
+      "reason": "Clear CC0 terms, HTTPS raw download, SHA-pinnable, valid NTFS with nested paths."
+    },
+    {
+      "name": "jschicht/Tiny_NTFS",
+      "url": "https://github.com/jschicht/Tiny_NTFS",
+      "terms": "CC BY-SA style Creative Commons (LICENSE.md)",
+      "chosen": false,
+      "reason": "Author describes the volume as intentionally invalid / overlapped system files for WinPE boot.sdi; unsuitable as a general NTFS reader fixture. Issue text's SampleTinyNtfsVolume name maps here."
+    }
+  ]
+}

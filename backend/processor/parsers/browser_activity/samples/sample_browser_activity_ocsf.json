@@ -1,0 +1,46 @@
+{
+  "class_uid": 4002,
+  "type_uid": 400204,
+  "activity_id": 4,
+  "category_uid": 4,
+  "severity_id": 1,
+  "time": 1705320000000,
+  "http_request": {
+    "url": {
+      "url": "https://intranet.contoso.com/owa",
+      "hostname": "intranet.contoso.com",
+      "path": "/owa",
+      "scheme": "https"
+    }
+  },
+  "actor": {
+    "user": {
+      "name": "alice"
+    }
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "record_kind": "visit",
+    "browser_engine": "chromium",
+    "browser_product": "chrome",
+    "browser_profile": "Default",
+    "visit_type": "typed",
+    "title": "Mail",
+    "source_path": "C:\\Users\\alice\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\History"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Browser Activity Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "@timestamp": "2024-01-15T12:00:00+00:00",
+  "type": "browser_activity",
+  "case_name": "Acme",
+  "system_name": "WS-01"
+}

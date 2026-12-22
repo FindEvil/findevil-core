@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Measure evtx-v2 and mft Elasticsearch footprint variants (#670).
+# Public samples only — binaries land in .cache/es-footprint-measure/ (gitignored).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:$PYTHONPATH}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-file_processor.settings}"
+exec python -m processor.testbed.es_footprint_measure "$@"

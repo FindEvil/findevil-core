@@ -1,0 +1,25 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational",
+      "Computer": "HOST01.example.local",
+      "EventID": 40,
+      "EventRecordID": 110,
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-TerminalServices-LocalSessionManager"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:36:12.899659Z"
+        }
+      }
+    },
+    "EventData": {
+      "User": "jdoe",
+      "Reason": 12,
+      "SessionID": "3"
+    }
+  }
+}

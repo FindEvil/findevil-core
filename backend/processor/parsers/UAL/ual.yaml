@@ -1,0 +1,7 @@
+name: User Access Logging
+description: Windows User Access Logging database files (.mdb)
+scan_type: REGEX
+pattern: \.mdb$
+file_type: UAL
+parser: ual2es
+parser_params: '{input_file} {output_file}' 

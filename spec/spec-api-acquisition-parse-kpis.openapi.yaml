@@ -1,0 +1,756 @@
+openapi: 3.0.3
+info:
+  title: Acquisition Parse KPIs API
+  version: 1.0.0
+  description: |
+    Additive parse KPI fields on existing acquisition job HTTP APIs: source size,
+    parse span, parse work duration, and per-artifact-area rollups.
+
+    Design / aggregation rules: [spec-design-acquisition-parse-kpis.md](spec-design-acquisition-parse-kpis.md).
+
+    Phase 1 does **not** introduce a new URL. Implementers MUST extend the JSON
+    returned by the existing system-scoped acquisition job list, detail, and status
+    endpoints.
+
+    **Authentication:** JWT Bearer or Django session (`IsAuthenticated`).
+
+    **Authorization:** `check_system_access` for `system_id`, then existing
+    acquisition-job visibility. Callers who cannot access the system receive 403.
+    Missing or non-visible jobs return 404 `{ "error": "Acquisition job not found" }`.
+    Cross-tenant KPI reads are forbidden.
+
+    **Idempotency:** All operations in this contract are GET. Size and duration are
+    written by `process_parser_task`; retries overwrite the same `ProcessedFile` row.
+
+    **Null vs zero:** Unknown metrics are JSON `null` (UI: em dash). Measured empty
+    values are integer `0` (UI: `0 B` / `0`).
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: AcquisitionParseKpis
+    description: Parse size, duration, and record KPIs on acquisition jobs
+
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+
+paths:
+  /systems/{system_id}/acquisition-jobs/:
+    get:
+      tags: [AcquisitionParseKpis]
+      operationId: listSystemAcquisitionJobsWithParseKpis
+      summary: List acquisition jobs for a system (extended parse_summary)
+      description: |
+        Existing list endpoint. Each job object MUST include extended `parse_summary`
+        (`size_bytes`, `duration_ms`, `work_duration_ms`) when parse work is linked.
+        `parse_by_type` MAY be omitted on list responses to keep payloads small.
+        `artifacts` is typically omitted.
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+      responses:
+        "200":
+          description: Array of acquisition jobs with parse KPI summary fields
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AcquisitionJobKpiListItem"
+              examples:
+                completedMft:
+                  summary: Completed job with MFT parse KPIs
+                  value:
+                    - id: 7
+                      acquisition_display_id: "ACQ-7"
+                      system_id: 42
+                      organization_id: 6
+                      source: edr
+                      profile_id: windows-triage
+                      status: complete
+                      parse_status: complete
+                      parse_progress_percent: 100
+                      acquisition_progress_percent: 100
+                      parse_summary:
+                        records_indexed: 600000
+                        records_failed: 0
+                        files_total: 1
+                        files_completed: 1
+                        files_failed: 0
+                        files_parsing: 0
+                        files_pending: 0
+                        size_bytes: 536870912
+                        duration_ms: 30000
+                        work_duration_ms: 30000
+                      created_at: "2026-08-20T12:00:00+00:00"
+                      started_at: "2026-08-20T12:00:05+00:00"
+                      completed_at: "2026-08-20T12:04:00+00:00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/SystemNotFound"
+
+  /systems/{system_id}/acquisition-jobs/{job_id}/:
+    get:
+      tags: [AcquisitionParseKpis]
+      operationId: getSystemAcquisitionJobParseKpis
+      summary: Acquisition job detail with parse_by_type and per-file KPIs
+      description: |
+        Existing detail endpoint. MUST include extended `parse_summary`, required
+        `parse_by_type`, and `artifacts[]` with `processed_files[]` size/duration
+        fields when `include_artifacts` semantics apply (current implementation
+        always includes artifacts on detail).
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job detail including parse KPIs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcquisitionJobKpiDetail"
+              examples:
+                completedMftDetail:
+                  $ref: "#/components/examples/CompletedMftJobDetail"
+                inProgressPartial:
+                  $ref: "#/components/examples/InProgressJobDetail"
+                unknownSizeHistorical:
+                  $ref: "#/components/examples/HistoricalUnknownSize"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+  /systems/{system_id}/acquisition-jobs/{job_id}/status/:
+    get:
+      tags: [AcquisitionParseKpis]
+      operationId: getSystemAcquisitionJobStatusParseKpis
+      summary: Poll job status including the same parse KPI fields as detail
+      description: |
+        Existing status poll endpoint. KPI object graph MUST match detail
+        (`parse_summary`, `parse_by_type`, artifact `processed_files`). Additional
+        Celery fields (`poll_status`, `state`, `message`, `current`, `total`) MAY
+        be present and are out of scope for this schema except as optional extras.
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job status plus parse KPIs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AcquisitionJobKpiDetail"
+                  - $ref: "#/components/schemas/AcquisitionJobPollExtras"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/JobNotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    SystemId:
+      name: system_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: System primary key. Must belong to an organization the caller can access.
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: AcquisitionJob primary key scoped to system_id.
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    Forbidden:
+      description: Authenticated caller cannot access this system
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    SystemNotFound:
+      description: System does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+    JobNotFound:
+      description: |
+        Job does not exist on this system, or the caller is not allowed to view it.
+        Body matches existing `_acquisition_job_access_denied_response`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorMessage"
+          example:
+            error: Acquisition job not found
+
+  schemas:
+    ErrorMessage:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    ParseStatus:
+      type: string
+      description: Job or artifact parse lifecycle overlay
+      enum:
+        - pending
+        - parsing
+        - complete
+        - failed
+        - partial
+        - not_applicable
+
+    ParseSummary:
+      type: object
+      nullable: true
+      description: |
+        Job-level parse KPI rollup. Null when `parse_status` is `not_applicable`.
+        `size_bytes` and `duration_ms` use null for unknown (not a fabricated zero).
+      required:
+        - records_indexed
+        - records_failed
+        - size_bytes
+        - duration_ms
+        - work_duration_ms
+      properties:
+        records_indexed:
+          type: integer
+          minimum: 0
+          description: Sum of ProcessedFile.records_processed
+        records_failed:
+          type: integer
+          minimum: 0
+          description: Sum of ProcessedFile.failed_records
+        files_total:
+          type: integer
+          minimum: 0
+        files_completed:
+          type: integer
+          minimum: 0
+        files_failed:
+          type: integer
+          minimum: 0
+        files_parsing:
+          type: integer
+          minimum: 0
+        files_pending:
+          type: integer
+          minimum: 0
+        size_bytes:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: |
+            Sum of unique file_path source sizes. Null if any worker-started unique
+            path has unknown size. 0 means a measured empty set or empty file(s).
+        duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: |
+            Parse span in milliseconds (latest completed_at minus earliest started_at
+            among files in the set). Null until every file in the set is terminal.
+        work_duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: |
+            Sum of per-file duration_ms. Null only when no file has a duration yet.
+            May be non-null while duration_ms (span) is still null.
+
+    ParseByTypeItem:
+      type: object
+      required:
+        - file_type
+        - display_name
+        - files_total
+        - files_completed
+        - files_failed
+        - files_parsing
+        - files_pending
+        - size_bytes
+        - duration_ms
+        - work_duration_ms
+        - records_indexed
+        - records_failed
+      properties:
+        file_type:
+          type: string
+          description: Canonical artifact area key (mft, evtx, registry, …) per PAT-002
+          example: mft
+        display_name:
+          type: string
+          description: Analyst-facing label
+          example: MFT
+        files_total:
+          type: integer
+          minimum: 0
+        files_completed:
+          type: integer
+          minimum: 0
+        files_failed:
+          type: integer
+          minimum: 0
+        files_parsing:
+          type: integer
+          minimum: 0
+        files_pending:
+          type: integer
+          minimum: 0
+        size_bytes:
+          type: integer
+          nullable: true
+          minimum: 0
+        duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Area span; null while any file in the area is in-progress
+        work_duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+        records_indexed:
+          type: integer
+          minimum: 0
+        records_failed:
+          type: integer
+          minimum: 0
+
+    ProcessedFileKpi:
+      type: object
+      required:
+        - id
+        - file_name
+        - file_path
+        - file_type
+        - parser_name
+        - status
+        - records_processed
+        - failed_records
+        - size_bytes
+        - duration_ms
+      properties:
+        id:
+          type: integer
+        file_name:
+          type: string
+          example: $MFT
+        file_path:
+          type: string
+          description: Storage path as already exposed today; examples MUST use placeholders
+          example: /data/acquisitions/WS-01/raw/C/Windows/$MFT
+        file_type:
+          type: string
+          example: mft
+        parser_name:
+          type: string
+          example: mft2es
+        status:
+          type: string
+          enum: [PENDING, PARSING, COMPLETED, FAILED]
+        records_processed:
+          type: integer
+          minimum: 0
+        failed_records:
+          type: integer
+          minimum: 0
+        error_message:
+          type: string
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Worker-start time after REQ-040; may include queue wait on historical rows
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        size_bytes:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Source file bytes at worker start, acquisition fallback, or null
+        duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Null while PENDING or PARSING; set when terminal
+
+    ArtifactParseKpi:
+      type: object
+      description: Additive parse KPI fields merged onto existing artifact serialization
+      properties:
+        parse_status:
+          $ref: "#/components/schemas/ParseStatus"
+        records_indexed:
+          type: integer
+          minimum: 0
+        records_failed:
+          type: integer
+          minimum: 0
+        notes:
+          type: string
+        size_bytes:
+          type: integer
+          nullable: true
+          minimum: 0
+        duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+        work_duration_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+        processed_files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProcessedFileKpi"
+
+    AcquisitionArtifactWithKpis:
+      allOf:
+        - type: object
+          required: [id, label, remote_path, status]
+          properties:
+            id:
+              type: integer
+            label:
+              type: string
+              example: Master File Table
+            remote_path:
+              type: string
+              example: C:\Windows\$MFT
+            status:
+              type: string
+              enum: [pending, running, success, failed, skipped]
+            error:
+              type: string
+              nullable: true
+            started_at:
+              type: string
+              format: date-time
+              nullable: true
+              description: Artifact pull start (not parse duration)
+            completed_at:
+              type: string
+              format: date-time
+              nullable: true
+              description: Artifact pull end (not parse duration)
+            acquisition_id:
+              type: integer
+              nullable: true
+            local_filename:
+              type: string
+              nullable: true
+        - $ref: "#/components/schemas/ArtifactParseKpi"
+
+    AcquisitionJobKpiCore:
+      type: object
+      required:
+        - id
+        - system_id
+        - status
+        - parse_status
+      properties:
+        id:
+          type: integer
+        acquisition_display_id:
+          type: string
+        system_id:
+          type: integer
+        organization_id:
+          type: integer
+        system_name:
+          type: string
+          nullable: true
+          example: WS-01
+        system_hostname:
+          type: string
+          nullable: true
+          example: ws-01.contoso.com
+        source:
+          type: string
+          enum: [edr, offline]
+        profile_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+        storage_folder:
+          type: string
+          nullable: true
+        summary:
+          type: object
+          additionalProperties: true
+          description: Collection summary (total/succeeded/failed/skipped/phase); not parse KPIs
+        error:
+          type: string
+          nullable: true
+        initiated_by_display:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Acquisition start, not parse span
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Acquisition end; parse may continue after this timestamp
+        acquisition_progress_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        parse_progress_percent:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100
+        parse_status:
+          $ref: "#/components/schemas/ParseStatus"
+        parse_summary:
+          $ref: "#/components/schemas/ParseSummary"
+
+    AcquisitionJobKpiListItem:
+      allOf:
+        - $ref: "#/components/schemas/AcquisitionJobKpiCore"
+        - type: object
+          properties:
+            parse_by_type:
+              type: array
+              description: Optional on list responses
+              items:
+                $ref: "#/components/schemas/ParseByTypeItem"
+
+    AcquisitionJobKpiDetail:
+      allOf:
+        - $ref: "#/components/schemas/AcquisitionJobKpiCore"
+        - type: object
+          required:
+            - parse_by_type
+          properties:
+            parse_by_type:
+              type: array
+              description: |
+                Required on detail and status. Empty array when parse_summary is null.
+                Sorted by records_indexed descending, then file_type ascending.
+              items:
+                $ref: "#/components/schemas/ParseByTypeItem"
+            artifacts:
+              type: array
+              items:
+                $ref: "#/components/schemas/AcquisitionArtifactWithKpis"
+            offline_upload_label:
+              type: string
+              nullable: true
+
+    AcquisitionJobPollExtras:
+      type: object
+      properties:
+        poll_status:
+          type: string
+        state:
+          type: string
+        message:
+          type: string
+        current:
+          type: integer
+          nullable: true
+        total:
+          type: integer
+          nullable: true
+
+  examples:
+    CompletedMftJobDetail:
+      summary: Completed acquisition with one MFT
+      value:
+        id: 7
+        acquisition_display_id: "ACQ-7"
+        system_id: 42
+        organization_id: 6
+        system_name: WS-01
+        system_hostname: ws-01.contoso.com
+        source: edr
+        profile_id: windows-triage
+        status: complete
+        acquisition_progress_percent: 100
+        parse_progress_percent: 100
+        parse_status: complete
+        parse_summary:
+          records_indexed: 600000
+          records_failed: 0
+          files_total: 1
+          files_completed: 1
+          files_failed: 0
+          files_parsing: 0
+          files_pending: 0
+          size_bytes: 536870912
+          duration_ms: 30000
+          work_duration_ms: 30000
+        parse_by_type:
+          - file_type: mft
+            display_name: MFT
+            files_total: 1
+            files_completed: 1
+            files_failed: 0
+            files_parsing: 0
+            files_pending: 0
+            size_bytes: 536870912
+            duration_ms: 30000
+            work_duration_ms: 30000
+            records_indexed: 600000
+            records_failed: 0
+        artifacts:
+          - id: 101
+            label: Master File Table
+            remote_path: C:\Windows\$MFT
+            status: success
+            parse_status: complete
+            records_indexed: 600000
+            records_failed: 0
+            notes: "600,000 indexed / 0 failed"
+            size_bytes: 536870912
+            duration_ms: 30000
+            work_duration_ms: 30000
+            processed_files:
+              - id: 99
+                file_name: $MFT
+                file_path: /data/acquisitions/WS-01/raw/C/Windows/$MFT
+                file_type: mft
+                parser_name: mft2es
+                status: COMPLETED
+                records_processed: 600000
+                failed_records: 0
+                error_message: null
+                started_at: "2026-08-20T12:03:30+00:00"
+                completed_at: "2026-08-20T12:04:00+00:00"
+                size_bytes: 536870912
+                duration_ms: 30000
+        created_at: "2026-08-20T12:00:00+00:00"
+        started_at: "2026-08-20T12:00:05+00:00"
+        completed_at: "2026-08-20T12:02:00+00:00"
+
+    InProgressJobDetail:
+      summary: One file complete, one still parsing — span is null
+      value:
+        id: 8
+        system_id: 42
+        organization_id: 6
+        system_name: WS-01
+        source: edr
+        status: complete
+        parse_status: parsing
+        parse_progress_percent: 50
+        parse_summary:
+          records_indexed: 600000
+          records_failed: 0
+          files_total: 2
+          files_completed: 1
+          files_failed: 0
+          files_parsing: 1
+          files_pending: 0
+          size_bytes: 641728512
+          duration_ms: null
+          work_duration_ms: 30000
+        parse_by_type:
+          - file_type: mft
+            display_name: MFT
+            files_total: 1
+            files_completed: 1
+            files_failed: 0
+            files_parsing: 0
+            files_pending: 0
+            size_bytes: 536870912
+            duration_ms: 30000
+            work_duration_ms: 30000
+            records_indexed: 600000
+            records_failed: 0
+          - file_type: evtx
+            display_name: EVTX
+            files_total: 1
+            files_completed: 0
+            files_failed: 0
+            files_parsing: 1
+            files_pending: 0
+            size_bytes: 104857600
+            duration_ms: null
+            work_duration_ms: null
+            records_indexed: 0
+            records_failed: 0
+
+    HistoricalUnknownSize:
+      summary: Duration derived from timestamps; size unknown
+      value:
+        id: 9
+        system_id: 42
+        organization_id: 6
+        system_name: WS-01
+        source: offline
+        status: complete
+        parse_status: complete
+        parse_summary:
+          records_indexed: 12000
+          records_failed: 0
+          files_total: 1
+          files_completed: 1
+          files_failed: 0
+          files_parsing: 0
+          files_pending: 0
+          size_bytes: null
+          duration_ms: 45000
+          work_duration_ms: 45000
+        parse_by_type:
+          - file_type: evtx
+            display_name: EVTX
+            files_total: 1
+            files_completed: 1
+            files_failed: 0
+            files_parsing: 0
+            files_pending: 0
+            size_bytes: null
+            duration_ms: 45000
+            work_duration_ms: 45000
+            records_indexed: 12000
+            records_failed: 0

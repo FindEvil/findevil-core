@@ -1,0 +1,22 @@
+line-length = 100
+target-version = "py312"
+
+exclude = [
+    ".venv",
+    "**/.venv",
+    "**/__pycache__",
+    "processor/parsers/**",
+    "file_processor/models.py",
+]
+
+[lint]
+# Bootstrap gate: pyflakes + import order; Django asgi/celery often need late imports.
+select = ["E", "F", "I", "W"]
+ignore = ["E501", "E402", "E722", "F841", "W291", "W293"]
+
+[lint.isort]
+# Stable import order for Core stripped-backend ruff (enterprise/ deleted) and Forensics.
+known-first-party = ["enterprise", "file_processor", "memory", "processor", "services"]
+
+[format]
+quote-style = "double"

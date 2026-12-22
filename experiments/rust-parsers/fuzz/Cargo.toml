@@ -1,0 +1,39 @@
+[package]
+name = "fe-parser-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+# Standalone fuzz crate (not a member of the release workspace).
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+fe-evtx = { path = "../fe-evtx" }
+fe-mft = { path = "../fe-mft" }
+fe-registry = { path = "../registry-spike/fe-registry" }
+
+[[bin]]
+name = "fe_evtx_fuzz"
+path = "fuzz_targets/fe_evtx_fuzz.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fe_mft_fuzz"
+path = "fuzz_targets/fe_mft_fuzz.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fe_registry_fuzz"
+path = "fuzz_targets/fe_registry_fuzz.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,233 @@
+name: Frontend e2e
+
+on:
+  # No top-level `paths:` filter: required check `e2e` must still report
+  # skipped on docs-only PRs instead of hanging pending.
+  # Do not listen for ready_for_review: this workflow does not draft-skip, so
+  # re-running full Playwright when a draft is marked ready wastes minutes.
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+concurrency:
+  group: fe-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Path gate lives in-workflow so the `e2e` check name always reports.
+  # Lint/unit gates live in SDD Validation (ruff / frontend-lint / unit) —
+  # do not duplicate them here.
+  changes:
+    name: detect-e2e-paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect e2e-relevant paths
+        # Pin dorny/paths-filter@v4.0.3 by commit SHA.
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        id: filter
+        with:
+          filters: |
+            e2e:
+              - 'frontend/findevilanalyzer/**'
+              - 'backend/**'
+              - 'experiments/rust-parsers/**'
+              - '.github/workflows/frontend-e2e.yml'
+              - '.github/workflows/frontend-signed-in-smoke.yml'
+
+  e2e:
+    name: e2e
+    needs: [changes]
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: findevil
+          POSTGRES_PASSWORD: findevil
+          POSTGRES_DB: findevil
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U findevil -d findevil"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.15.2
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          xpack.security.http.ssl.enabled: "false"
+          # CI runners often sit near ES disk watermarks (85%/90%); disable so
+          # single-node CI can still allocate shards (see #602).
+          cluster.routing.allocation.disk.threshold_enabled: "false"
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -s http://127.0.0.1:9200 >/dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://findevil:findevil@127.0.0.1:5432/findevil
+      DJANGO_SECRET_KEY: ci-e2e-only-not-a-secret
+      DEBUG: "True"
+      ELASTICSEARCH_HOSTS: http://127.0.0.1:9200
+      CELERY_BROKER_URL: redis://127.0.0.1:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "True"
+      REDIS_HOST: 127.0.0.1
+      DJANGO_SETTINGS_MODULE: file_processor.settings
+      BACKEND_URL: http://127.0.0.1:8000
+      FE_EVTX_PATH: /usr/local/bin/fe-evtx
+      FE_MFT_PATH: /usr/local/bin/fe-mft
+      INVESTIGATION_AI_GLOBAL_ENABLED: "True"
+      INVESTIGATION_AI_API_KEY: e2e-mock-key
+      INVESTIGATION_AI_MOCK_TOOLS: "True"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install --uploaded-prior-to=P5D -r requirements.txt
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.88.0"
+
+      - name: Build Find Evil EVTX/MFT parser binaries
+        working-directory: experiments/rust-parsers
+        run: |
+          set -euo pipefail
+          cargo build --release --bin fe-evtx --bin fe-mft
+          sudo install -m 0755 target/release/fe-evtx /usr/local/bin/fe-evtx
+          sudo install -m 0755 target/release/fe-mft /usr/local/bin/fe-mft
+          fe-evtx --help | head -3
+          fe-mft --help | head -3
+
+      - name: Resolve e2e credentials
+        id: creds
+        env:
+          E2E_USERNAME_SECRET: ${{ secrets.E2E_USERNAME }}
+          E2E_PASSWORD_SECRET: ${{ secrets.E2E_PASSWORD }}
+        run: |
+          set -euo pipefail
+          USERNAME="${E2E_USERNAME_SECRET:-e2e}"
+          if [ -n "${E2E_PASSWORD_SECRET:-}" ]; then
+            PASSWORD="$E2E_PASSWORD_SECRET"
+          else
+            PASSWORD="$(openssl rand -hex 12)"
+            echo "E2E_PASSWORD secret absent; using a generated throwaway password for this run."
+          fi
+          echo "E2E_USERNAME=${USERNAME}" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=${PASSWORD}" >> "$GITHUB_ENV"
+          echo "SMOKE_USERNAME=${USERNAME}" >> "$GITHUB_ENV"
+          echo "SMOKE_PASSWORD=${PASSWORD}" >> "$GITHUB_ENV"
+
+      - name: Migrate and seed
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          python manage.py migrate --noinput
+          python manage.py seed_smoke_data --username "$E2E_USERNAME" --password "$E2E_PASSWORD"
+
+      - name: Start Django API
+        working-directory: backend
+        run: |
+          python manage.py runserver 127.0.0.1:8000 > /tmp/django-e2e.log 2>&1 &
+          echo $! > /tmp/django-e2e.pid
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/api/health >/dev/null; then
+              echo "Django ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Django failed to start"; tail -100 /tmp/django-e2e.log; exit 1
+
+      - name: Start Celery worker
+        working-directory: backend
+        run: |
+          celery -A file_processor worker -l warning -Q celery,ai-triage > /tmp/celery-e2e.log 2>&1 &
+          echo $! > /tmp/celery-e2e.pid
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.19"
+          cache: npm
+          cache-dependency-path: frontend/findevilanalyzer/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend/findevilanalyzer
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: frontend/findevilanalyzer
+        run: npx playwright install --with-deps chromium
+
+      - name: Start Next.js
+        working-directory: frontend/findevilanalyzer
+        run: |
+          npm run dev -- --hostname 127.0.0.1 --port 3000 > /tmp/next-e2e.log 2>&1 &
+          echo $! > /tmp/next-e2e.pid
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:3000/login >/dev/null; then
+              echo "Next ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Next failed to start"; tail -100 /tmp/next-e2e.log; exit 1
+
+      - name: Run crawl + workflow e2e
+        working-directory: frontend/findevilanalyzer
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: npm run test:e2e
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-${{ github.run_id }}
+          path: |
+            frontend/findevilanalyzer/test-results/
+            frontend/findevilanalyzer/playwright-report/
+            /tmp/django-e2e.log
+            /tmp/next-e2e.log
+            /tmp/celery-e2e.log
+          if-no-files-found: ignore

@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-windows-lnk-record.schema.json",
+  "title": "WindowsLnkOcsfRecord",
+  "description": "One OCSF-oriented Windows Shell Link (.lnk) record for FindEvil Analyzer, including optional Elasticsearch envelope fields. Normative companion to spec-architecture-windows-lnk-parser.md. Synthetic fixtures only (contoso, WS-01, alice).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "class_uid",
+    "type_uid",
+    "activity_id",
+    "category_uid",
+    "severity_id",
+    "time",
+    "metadata",
+    "unmapped"
+  ],
+  "properties": {
+    "class_uid": {
+      "type": "integer",
+      "const": 1001,
+      "description": "OCSF File System Activity."
+    },
+    "type_uid": {
+      "type": "integer",
+      "const": 100114,
+      "description": "class_uid * 100 + activity_id (Open)."
+    },
+    "activity_id": {
+      "type": "integer",
+      "const": 14,
+      "description": "Open — Explorer-mediated target access via shortcut."
+    },
+    "category_uid": {
+      "type": "integer",
+      "const": 1
+    },
+    "severity_id": {
+      "type": "integer",
+      "const": 1
+    },
+    "time": {
+      "type": "integer",
+      "description": "Event time in Unix milliseconds (see timestamp precedence in architecture spec).",
+      "minimum": 0
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "type_id": { "type": "integer" }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "type_id": {
+          "type": "integer",
+          "enum": [0, 1, 2, 3],
+          "description": "0 Other/Unknown, 1 Regular File, 2 Folder, 3 Volume/Drive."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Target size in bytes from ShellLinkHeader.FileSize (not the .lnk file size)."
+        },
+        "ext": { "type": "string" },
+        "created_time": { "type": "integer", "minimum": 0 },
+        "modified_time": { "type": "integer", "minimum": 0 },
+        "accessed_time": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "user": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["version", "product"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+          "description": "OCSF schema version (e.g. 1.7.0)."
+        },
+        "product": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 }
+          }
+        },
+        "profiles": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "unmapped": {
+      "$ref": "#/$defs/LnkUnmapped"
+    },
+    "@timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC added by lnk2es uploader; derived from time."
+    },
+    "type": {
+      "type": "string",
+      "const": "lnk",
+      "description": "Artifact type literal; MUST match INDEX_NAME and investigation tooling."
+    },
+    "case_name": {
+      "type": "string",
+      "description": "Case identifier added by uploader."
+    },
+    "system_name": {
+      "type": "string",
+      "description": "System/machine identifier added by uploader."
+    }
+  },
+  "$defs": {
+    "MftReferenceString": {
+      "type": "string",
+      "pattern": "^[0-9]+-[0-9]+$",
+      "description": "ShellBags-compatible entry-sequence string (e.g. 12345-2)."
+    },
+    "LinkFlagsDecoded": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "has_id_list": { "type": "boolean" },
+        "has_link_info": { "type": "boolean" },
+        "has_name": { "type": "boolean" },
+        "has_relative_path": { "type": "boolean" },
+        "has_working_dir": { "type": "boolean" },
+        "has_arguments": { "type": "boolean" },
+        "has_icon_location": { "type": "boolean" },
+        "is_unicode": { "type": "boolean" },
+        "has_exp_string": { "type": "boolean" },
+        "run_as_user": { "type": "boolean" },
+        "has_exp_icon": { "type": "boolean" }
+      }
+    },
+    "ShellItemSegment": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["index", "shell_type"],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based order in the IDList."
+        },
+        "shell_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": { "type": "string" },
+        "has_extension_blocks": { "type": "boolean" },
+        "mft_entry": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Omit this key when extension block MFT data is absent (do not use null)."
+        },
+        "mft_sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Omit this key when extension block MFT data is absent (do not use null)."
+        },
+        "mft_reference": {
+          "$ref": "#/$defs/MftReferenceString",
+          "description": "Omit this key when extension block MFT data is absent (do not use null)."
+        },
+        "created_time": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Shell-item / extension-block created DOS date as Unix ms. Omit when absent."
+        },
+        "modified_time": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Shell-item modified DOS date as Unix ms. Omit when absent."
+        },
+        "accessed_time": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Shell-item / extension-block accessed DOS date as Unix ms. Omit when absent."
+        }
+      }
+    },
+    "LnkUnmapped": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["link_flags_raw", "link_flags", "shell_item_segments", "source_path"],
+      "properties": {
+        "link_flags_raw": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "link_flags": {
+          "$ref": "#/$defs/LinkFlagsDecoded"
+        },
+        "file_attributes_raw": { "type": "integer" },
+        "show_command": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "hotkey": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "icon_index": { "type": "integer" },
+        "arguments": { "type": "string" },
+        "working_directory": { "type": "string" },
+        "relative_path": { "type": "string" },
+        "description": { "type": "string" },
+        "icon_location": { "type": "string" },
+        "local_base_path": { "type": "string" },
+        "volume_serial": { "type": "string" },
+        "volume_label": { "type": "string" },
+        "drive_type": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "network_share_name": { "type": "string" },
+        "network_device_name": { "type": "string" },
+        "shell_type": { "type": "string" },
+        "navigation_path": { "type": "string" },
+        "has_extension_blocks": { "type": "boolean" },
+        "mft_entry": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Primary target MFT entry. Omit when unknown."
+        },
+        "mft_sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Primary target MFT sequence. Omit when unknown."
+        },
+        "mft_reference": {
+          "$ref": "#/$defs/MftReferenceString",
+          "description": "Primary target join key. Equals MFT/USN unmapped.reference_number when correlating. Omit when unknown."
+        },
+        "shell_item_segments": {
+          "type": "array",
+          "description": "Per-IDList-segment metadata; empty array when no IDList.",
+          "items": {
+            "$ref": "#/$defs/ShellItemSegment"
+          }
+        },
+        "source_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path of the .lnk file itself (not the target)."
+        },
+        "shell_item_created_time": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Leaf shell-item created_time (Unix ms)."
+        },
+        "shell_item_modified_time": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Leaf shell-item modified_time (Unix ms)."
+        },
+        "shell_item_accessed_time": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Leaf shell-item accessed_time (Unix ms)."
+        },
+        "source_mft_entry": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Best-effort source LNK MFT entry. Omit when unknown."
+        },
+        "source_mft_sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Best-effort source LNK MFT sequence. Omit when unknown."
+        },
+        "source_mft_reference": {
+          "$ref": "#/$defs/MftReferenceString",
+          "description": "Best-effort source LNK join key. Omit when unknown."
+        },
+        "tracker_machine_id": { "type": "string" },
+        "tracker_droid_volume_id": { "type": "string" },
+        "tracker_droid_file_id": { "type": "string" },
+        "tracker_birth_droid_volume_id": { "type": "string" },
+        "tracker_birth_droid_file_id": { "type": "string" },
+        "extra_data_block_signatures": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "parse_warnings": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "miscellaneous": { "type": "string" },
+        "timestamp_source": {
+          "type": "string",
+          "enum": [
+            "header_access",
+            "header_write",
+            "header_create",
+            "shell_item",
+            "evidence_mtime"
+          ]
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 of the raw .lnk file bytes."
+        },
+        "recovered_from_mft_resident": {
+          "type": "boolean",
+          "description": "True when parsed from FileVault resident recovery under raw/recovered/lnk/."
+        },
+        "recovery_source": {
+          "type": "string",
+          "const": "mft_resident"
+        },
+        "IsDeleted": {
+          "type": "string",
+          "description": "Source MFT deleted flag when known (string form for MFT parity)."
+        },
+        "is_deleted": {
+          "type": "boolean",
+          "description": "Source MFT deleted flag when known."
+        }
+      }
+    }
+  }
+}

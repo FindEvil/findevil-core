@@ -1,0 +1,98 @@
+[
+  {
+    "rule": "win_baseline_4104_encoded_powershell.yml",
+    "fixture": "evtx_4104_encoded_tp.json",
+    "selection": "selection_encoded",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_service_install.yml",
+    "fixture": "evtx_7045_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_service_install.yml",
+    "fixture": "evtx_7045_vendor_fp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_ransomware_tamper.yml",
+    "fixture": "evtx_vssadmin_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_commercial_rmm.yml",
+    "fixture": "evtx_screenconnect_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_ransom_note_spray.yml",
+    "fixture": "mft_ransom_note_tp.json",
+    "selection": "selection_name",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_ransom_note_spray.yml",
+    "fixture": "mft_bare_readme_fp.json",
+    "selection": "selection_name",
+    "expect_match": false
+  },
+  {
+    "rule": "win_baseline_run_key_autorun.yml",
+    "fixture": "registry_run_tp.json",
+    "selection": "selection_run",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_run_key_autorun.yml",
+    "fixture": "registry_adobe_fp.json",
+    "selection": "filter_vendor_adobe",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_suspicious_ads.yml",
+    "fixture": "mft_ads_staging_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_suspicious_ads.yml",
+    "fixture": "mft_ads_staging_suffix_path_tp.json",
+    "selection": "filter_staging",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_si_fn_timestomp.yml",
+    "fixture": "mft_si_modified_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_scheduled_task.yml",
+    "fixture": "evtx_scheduled_task_tp.json",
+    "selection": "selection_event",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_mass_extension_burst.yml",
+    "fixture": "mft_extension_burst_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_mass_extension_burst_usn.yml",
+    "fixture": "usnjrnl_extension_burst_tp.json",
+    "selection": "selection",
+    "expect_match": true
+  },
+  {
+    "rule": "win_baseline_ransom_note_spray_usn.yml",
+    "fixture": "usnjrnl_ransom_note_tp.json",
+    "selection": "selection_name",
+    "expect_match": true
+  }
+]

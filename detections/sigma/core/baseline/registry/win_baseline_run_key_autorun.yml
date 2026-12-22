@@ -1,0 +1,48 @@
+title: Baseline Hunt — Run keys and Winlogon persistence
+id: 39f9cdae-0027-5541-b5e8-ba51e4176433
+status: stable
+description: >
+  Registry hive autorun locations. Vendor Run keys under Program Files are filtered
+  in Sigma where practical; triage also applies hit_is_actionable. HM-2b
+  baseline.family.autoruns_registry.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: registry
+tags:
+  - signal_only
+  - attack.persistence
+  - attack.t1547.001
+  - baseline.family.autoruns_registry
+detection:
+  selection_run:
+    key_path|contains:
+      - CurrentVersion\Run
+      - CurrentVersion\RunOnce
+      - Winlogon
+      - \Run\
+      - '/Run/'
+  selection_taskish:
+    data|contains: schtasks
+  filter_vendor_adobe:
+    data|contains:
+      - Adobe
+      - Creative Cloud
+      - Acrobat
+  filter_vendor_google:
+    data|contains:
+      - Google
+      - Chrome
+      - GoogleUpdate
+  filter_vendor_microsoft:
+    data|contains:
+      - '\Microsoft\Edge'
+      - Microsoft Edge
+      - OneDrive
+      - Teams
+  condition: >-
+    (selection_run or selection_taskish) and not (filter_vendor_adobe or filter_vendor_google or filter_vendor_microsoft)
+falsepositives:
+  - Benign Run keys from major vendors (also filtered in triage)
+level: medium

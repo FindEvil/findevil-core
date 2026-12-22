@@ -1,0 +1,72 @@
+{
+  "type": "iis",
+  "case_name": "Acme",
+  "system_name": "WS-01",
+  "@timestamp": "2024-01-15T12:00:00.000Z",
+  "class_uid": 4002,
+  "type_uid": 400203,
+  "activity_id": 3,
+  "category_uid": 4,
+  "severity_id": 1,
+  "time": 1705320000000,
+  "start_time": 1705319995000,
+  "end_time": 1705320000000,
+  "status_code": "200",
+  "status_id": 1,
+  "raw_data": "2024-01-15 12:00:00 198.51.100.10 GET /app/login  user=alice 80 - 192.0.2.55 Mozilla/5.0  - 200 0 0 5000",
+  "http_request": {
+    "user_agent": "Mozilla/5.0",
+    "url": {
+      "path": "/app/login",
+      "query_string": "user=alice",
+      "hostname": "intranet.contoso.com"
+    },
+    "length": 512
+  },
+  "http_response": {
+    "code": 200,
+    "length": 2048,
+    "latency": 5000
+  },
+  "src_endpoint": {
+    "ip": "192.0.2.55",
+    "port": 54321
+  },
+  "dst_endpoint": {
+    "ip": "198.51.100.10",
+    "port": 80,
+    "svc_name": "W3SVC1"
+  },
+  "actor": {
+    "user": {
+      "name": "alice",
+      "domain": "contoso"
+    }
+  },
+  "device": {
+    "hostname": "WS-01",
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "record_kind": "access",
+    "iis": {
+      "log_session_uid": "a1b2c3d4e5f678901234567890abcd",
+      "log_file": "u_ex240115_x.log",
+      "line_no": 5,
+      "site_id": 1,
+      "user_agent_raw": "Mozilla/5.0"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "original_time": "2024-01-15 12:00:00",
+    "product": {
+      "name": "Internet Information Services",
+      "vendor_name": "Microsoft",
+      "version": "10.0"
+    },
+    "log_name": "u_ex240115_x.log",
+    "log_format": "W3C"
+  }
+}

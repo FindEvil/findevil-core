@@ -1,0 +1,16 @@
+{
+  "data": {
+    "agents": [
+      {
+        "id": "111222333444",
+        "computerName": "WS-01",
+        "osName": "Windows 11",
+        "osVersion": "10.0.22631",
+        "networkInterfaceInet": "192.0.2.10",
+        "domain": "contoso",
+        "agentStatus": "active",
+        "lastActiveDate": "2026-12-01T10:00:00Z"
+      }
+    ]
+  }
+}

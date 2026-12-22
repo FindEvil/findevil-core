@@ -1,0 +1,53 @@
+{
+  "class_uid": 1005,
+  "category_uid": 1,
+  "activity_id": 99,
+  "type_uid": 100599,
+  "severity_id": 1,
+  "kind": "module",
+  "capture_time_known": false,
+  "time": null,
+  "process": {
+    "pid": 628
+  },
+  "actor": {
+    "process": {
+      "pid": 628
+    }
+  },
+  "module": {
+    "name": "ntdll.dll",
+    "base_address": "0x7c900000",
+    "load_type_id": 0,
+    "file": {
+      "path": "C:\\WINDOWS\\system32\\ntdll.dll",
+      "size": 708608
+    }
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Memory Parser (memprocfs)",
+      "vendor_name": "Find Evil",
+      "version": "5.19.5"
+    },
+    "profiles": ["host"]
+  },
+  "unmapped": {
+    "kind": "module",
+    "processed_file_id": 42,
+    "image_sha256": "c4aeeb1b461378eef796944884d1d60adaa99cbae4d035923c144b08deee1e6e",
+    "engine": "memprocfs",
+    "engine_version": "5.19.5",
+    "os_build": "2600",
+    "base": 2089811968,
+    "size": 708608
+  },
+  "type": "memory",
+  "case_name": "contoso",
+  "system_name": "WS-01"
+}

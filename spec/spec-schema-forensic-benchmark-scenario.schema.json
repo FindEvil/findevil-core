@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-forensic-benchmark-scenario.schema.json",
+  "title": "ForensicBenchmarkScenario",
+  "description": "Ground-truth scenario + answer key for the Investigation AI forensic harness benchmark (issue #306). Evidence bytes live outside git; this document points at a path/URI and lists artifacts the infection left (or asserts a clean control).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "description", "evidence", "ground_truth"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "clean_control": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, the scenario has no infection; any infection findings count as false alarms."
+    },
+    "public": {
+      "type": "boolean",
+      "default": true,
+      "description": "Hint for public vs private scenario packs. Private packs may live outside the repo."
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceLocation"
+    },
+    "known_evidence_ids": {
+      "type": "array",
+      "description": "Citation ids that are known to exist for this scenario. Citations outside this set (when provided) flag NOT DEFENSIBLE.",
+      "maxItems": 500,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      }
+    },
+    "ground_truth": {
+      "$ref": "#/$defs/GroundTruth"
+    },
+    "scoring": {
+      "$ref": "#/$defs/ScoringConfig"
+    }
+  },
+  "$defs": {
+    "EvidenceLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where scenario evidence lives. Prefer a local path for private packs; do not commit malware.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Filesystem path (absolute, or relative to the scenario file)."
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "Optional URI (file:// or internal object store). Not fetched by the grader."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "anyOf": [
+        { "required": ["path"] },
+        { "required": ["uri"] }
+      ]
+    },
+    "AttackTechniqueId": {
+      "type": "string",
+      "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$",
+      "maxLength": 16
+    },
+    "GroundTruthArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "artifact_type", "artifact_path", "required"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "required": {
+          "type": "boolean",
+          "description": "True = must-find / critical artifact for recall@must-find."
+        },
+        "artifact_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "artifact_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Filesystem path or Windows registry key."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "attack_technique_id": {
+          "$ref": "#/$defs/AttackTechniqueId"
+        },
+        "aliases": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "description": "Alternate path/key spellings that also count as a hit."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "GroundTruth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifacts"],
+      "properties": {
+        "artifacts": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/GroundTruthArtifact"
+          }
+        },
+        "root_cause": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description"],
+          "properties": {
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "host": { "type": "string", "maxLength": 256 },
+            "user": { "type": "string", "maxLength": 256 },
+            "artifact_path": { "type": "string", "maxLength": 1024 },
+            "attack_technique_id": { "$ref": "#/$defs/AttackTechniqueId" },
+            "match_tokens": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "description": "Case-insensitive tokens that must appear in the predicted root-cause description."
+            }
+          }
+        },
+        "patient_zero": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["host"],
+          "properties": {
+            "host": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "user": { "type": "string", "maxLength": 256 },
+            "first_seen": { "type": "string", "format": "date-time" },
+            "description": { "type": "string", "maxLength": 2000 }
+          }
+        },
+        "ordered_timeline": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["order", "description"],
+            "properties": {
+              "order": { "type": "integer", "minimum": 1 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+              "timestamp": { "type": "string", "format": "date-time" },
+              "artifact_type": { "type": "string", "maxLength": 64 },
+              "artifact_path": { "type": "string", "maxLength": 1024 },
+              "attack_technique_id": { "$ref": "#/$defs/AttackTechniqueId" },
+              "match_tokens": {
+                "type": "array",
+                "maxItems": 20,
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ScoringConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timestamp_tolerance_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 300
+        },
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional overrides; defaults sum to 100.",
+          "properties": {
+            "must_find_recall": { "type": "number", "minimum": 0 },
+            "full_artifact_recall": { "type": "number", "minimum": 0 },
+            "precision": { "type": "number", "minimum": 0 },
+            "root_cause_patient_zero": { "type": "number", "minimum": 0 },
+            "timeline_correctness": { "type": "number", "minimum": 0 },
+            "evidence_citation": { "type": "number", "minimum": 0 },
+            "no_hallucinated_claims": { "type": "number", "minimum": 0 },
+            "speed": { "type": "number", "minimum": 0 },
+            "cost": { "type": "number", "minimum": 0 }
+          }
+        },
+        "speed_cost_normalization": {
+          "type": "string",
+          "enum": ["relative_best", "absolute", "disabled"],
+          "default": "relative_best",
+          "description": "How speed/cost components are normalized within a comparison set."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-windows-logfile-record.schema.json",
+  "title": "WindowsLogFileOcsfRecord",
+  "description": "One OCSF-oriented NTFS $LogFile transaction record for FindEvil Analyzer, including optional Elasticsearch envelope fields. Normative companion to spec-architecture-windows-logfile-parser.md. Synthetic fixtures only (contoso, WS-01, alice).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "class_uid",
+    "type_uid",
+    "activity_id",
+    "category_uid",
+    "severity_id",
+    "metadata",
+    "unmapped"
+  ],
+  "properties": {
+    "class_uid": {
+      "type": "integer",
+      "const": 1001,
+      "description": "OCSF File System Activity."
+    },
+    "type_uid": {
+      "type": "integer",
+      "description": "class_uid * 100 + activity_id (e.g. 100104 for Delete).",
+      "minimum": 100100,
+      "maximum": 100199
+    },
+    "activity_id": {
+      "type": "integer",
+      "enum": [1, 3, 4, 99],
+      "description": "1 Create, 3 Update, 4 Delete, 99 Other — mapped from redo_operation."
+    },
+    "category_uid": {
+      "type": "integer",
+      "const": 1
+    },
+    "severity_id": {
+      "type": "integer",
+      "const": 1
+    },
+    "time": {
+      "type": "integer",
+      "description": "Event time in Unix milliseconds from FILE_NAME/index MACB when recoverable. Omit when unknown; do not invent from LSN.",
+      "minimum": 0
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "type_id": { "type": "integer" }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Recovered basename from redo/undo when available."
+        },
+        "path": {
+          "type": "string",
+          "description": "v1 MAY equal file.name; full path deferred to MFT join."
+        },
+        "type_id": {
+          "type": "integer",
+          "enum": [0, 1, 2],
+          "description": "0 Unknown, 1 File, 2 Directory."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Real size from FILE_NAME when present."
+        },
+        "created_time": { "type": "integer", "minimum": 0 },
+        "modified_time": { "type": "integer", "minimum": 0 },
+        "accessed_time": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["version", "product"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+          "description": "OCSF schema version (e.g. 1.7.0)."
+        },
+        "product": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["name", "version"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "const": "FindEvil LogFile Parser"
+            },
+            "version": { "type": "string", "minLength": 1 }
+          }
+        },
+        "profiles": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "unmapped": {
+      "$ref": "#/$defs/LogFileUnmapped"
+    },
+    "@timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC added by logfile2es when time is present."
+    },
+    "type": {
+      "type": "string",
+      "const": "logfile",
+      "description": "Artifact type literal; MUST match INDEX_NAME."
+    },
+    "case_name": {
+      "type": "string",
+      "description": "Case identifier added by uploader."
+    },
+    "system_name": {
+      "type": "string",
+      "description": "System/machine identifier added by uploader."
+    },
+    "reference_number": {
+      "$ref": "#/$defs/MftReferenceString",
+      "description": "Top-level copy of unmapped.reference_number for NTFS timeline queries."
+    }
+  },
+  "$defs": {
+    "MftReferenceString": {
+      "type": "string",
+      "pattern": "^[0-9]+-[0-9]+$",
+      "description": "MFT/USN-compatible entry-sequence string (e.g. 114608-26)."
+    },
+    "ParentReferenceString": {
+      "type": "string",
+      "pattern": "^[0-9]+(-[0-9]+)?$",
+      "description": "Parent directory FRS; entry-only or entry-sequence when seq known."
+    },
+    "LogFileUnmapped": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["lsn", "redo_operation", "source"],
+      "properties": {
+        "lsn": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "type": "string", "pattern": "^[0-9]+$" }
+          ],
+          "description": "Log Sequence Number for the NTFS log record."
+        },
+        "redo_operation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "NTFS redo op name (e.g. DeleteIndexEntryAllocation)."
+        },
+        "undo_operation": {
+          "type": "string",
+          "description": "NTFS undo op name when available."
+        },
+        "target_attribute": {
+          "type": "string",
+          "description": "e.g. $I30 when targeting a directory index."
+        },
+        "mftEntryNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Child FRS entry (lower 48 bits). Omit when unknown."
+        },
+        "mftSeqNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Child FRS sequence (upper 16 bits). Omit when unknown."
+        },
+        "reference_number": {
+          "$ref": "#/$defs/MftReferenceString",
+          "description": "Child FRS join key. Omit when entry+seq unknown."
+        },
+        "pMftEntryNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Parent directory FRS entry for $I30 ops."
+        },
+        "pMftSeqNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Parent directory FRS sequence when known."
+        },
+        "parent_reference_number": {
+          "$ref": "#/$defs/ParentReferenceString"
+        },
+        "fileAttributes": { "type": "string" },
+        "name_type": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "FILE_NAME name type when known."
+        },
+        "transaction_id": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "target_vcn": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "record_offset": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "attribute_offset": {
+          "oneOf": [{ "type": "integer" }, { "type": "string" }]
+        },
+        "alternate_names": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Additional names from the same LSN/op when not emitted as separate docs."
+        },
+        "source": {
+          "type": "string",
+          "const": "logfile"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "class_uid": 1001,
+      "type_uid": 100104,
+      "activity_id": 4,
+      "category_uid": 1,
+      "severity_id": 1,
+      "time": 1673996325097,
+      "file": {
+        "name": "example.exe",
+        "path": "example.exe",
+        "type_id": 1,
+        "size": 52446219,
+        "created_time": 1673996325097,
+        "modified_time": 1673996325097,
+        "accessed_time": 1673996325097
+      },
+      "device": {
+        "name": "unknown",
+        "type_id": 0
+      },
+      "unmapped": {
+        "lsn": 102309322447,
+        "redo_operation": "DeleteIndexEntryAllocation",
+        "undo_operation": "AddIndexEntryAllocation",
+        "target_attribute": "$I30",
+        "mftEntryNumber": 114608,
+        "mftSeqNumber": 26,
+        "reference_number": "114608-26",
+        "pMftEntryNumber": 97684,
+        "parent_reference_number": "97684",
+        "source": "logfile"
+      },
+      "metadata": {
+        "version": "1.7.0",
+        "product": {
+          "name": "FindEvil LogFile Parser",
+          "version": "1.0"
+        },
+        "profiles": ["host"]
+      },
+      "type": "logfile",
+      "case_name": "demo_case",
+      "system_name": "WS-01",
+      "reference_number": "114608-26",
+      "@timestamp": "2023-01-17T22:58:45.097Z"
+    }
+  ]
+}

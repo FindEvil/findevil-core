@@ -1,0 +1,6 @@
+{
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "evtx",
+  "search_blob": "vssadmin delete shadows /all /quiet"
+}

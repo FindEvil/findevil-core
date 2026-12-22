@@ -1,0 +1,1736 @@
+openapi: 3.0.3
+info:
+  title: Investigation Assistant API
+  version: 1.4.1
+  description: |
+    Org-scoped Investigation AI copilot: create/continue conversations, server-side
+    tool loop, citations, and audit traces.
+
+    Architecture: [spec-architecture-investigation-ai.md](spec-architecture-investigation-ai.md)
+    UI: [spec-design-investigation-assistant-ui.md](spec-design-investigation-assistant-ui.md)
+    Phase 2 leads CRUD: [spec-api-investigation-leads.openapi.yaml](spec-api-investigation-leads.openapi.yaml)
+    Phase 2 leads UI: [spec-design-investigation-leads-ui.md](spec-design-investigation-leads-ui.md)
+    Phase 5 auto-triage: [spec-api-investigation-auto-triage-settings.openapi.yaml](spec-api-investigation-auto-triage-settings.openapi.yaml)
+    Phase 5 auto-triage UI: [spec-design-investigation-auto-triage-ui.md](spec-design-investigation-auto-triage-ui.md)
+    Phase 3 triage UI: [spec-design-investigation-triage-ui.md](spec-design-investigation-triage-ui.md)
+    Phase 4 cases CRUD: [spec-api-investigation-cases.openapi.yaml](spec-api-investigation-cases.openapi.yaml)
+    Phase 4 cases UI: [spec-design-investigation-cases-ui.md](spec-design-investigation-cases-ui.md)
+    Phase 4 MCP (read-only): [spec-tool-investigation-mcp.md](spec-tool-investigation-mcp.md)
+
+    **Authentication:** JWT Bearer or Django session (`IsAuthenticated`).
+    **Authorization:** `check_org_access` plus feature flags:
+    - global `investigation_ai_global_enabled`
+    - per-org `organization.investigation_ai_enabled`
+    Both MUST be true or endpoints return 403 `investigation_ai_disabled`.
+
+    **Tenant isolation:** Tools ALWAYS derive `case_name` from `organization_id` on the path
+    (and the authenticated user's authorized org). Model- or client-supplied tenant identifiers
+    MUST NOT authorize access. Aligns with spec-infrastructure-pilot-tenant-isolation.md
+    (REQ-TEN-008).
+
+    **Phase 1 posture (preserved):** Read-only tools
+    (`search_org`, `get_document`, `list_findings`, `get_finding`, `list_identities`,
+    `get_identity`, `describe_capability`) remain the default allowlist. No investigation notes,
+    evidence mutation, ESQL, search update, shell, or MCP.
+
+    **Phase 2 write addendum:** When Investigation AI is enabled for the org, the tool allowlist
+    MAY include exactly one write tool: `propose_lead`. That tool creates a Lead with
+    `status=proposed` and `source=ai_proposed` via the leads store (see leads OpenAPI).
+    Propose MUST NEVER auto-accept. Full lead CRUD (human create, accept, dismiss, patch)
+    is NOT duplicated here — use the leads API. Notes remain deferred.
+
+    **Phase 4 write addendum:** When Investigation AI is enabled (same dual flags as Phases 1–3),
+    the tool allowlist MAY include Investigation Case write tools documented in §Tool registry:
+    `create_investigation_case`, `add_investigation_case_members`,
+    `append_investigation_case_history`, `link_investigation_case_lead`,
+    `link_investigation_case_triage_job`, `propose_investigation_case_merge`, plus read tools
+    `list_investigation_cases`, `get_investigation_case`. Case CRUD for humans remains in the
+    cases OpenAPI. **MCP exposes read tools only** — case writes are NOT MCP-visible (DEC-AI-023).
+
+    **Phase 4 read pivot addendum:** `get_timeline_window`, `pivot_entity`, `list_filevault_metadata`,
+    `summarize_network_activity`, `search_evtx`, `get_evtx_event` (read-only; MCP mirrors per
+    spec-tool-investigation-mcp.md).
+
+    **Inference (DEC-AI-015):** Platform-operated local Ollama serving a Qwen model
+    (server-side config only). No customer BYOM / multi-vendor provider. Status exposes
+    `inference_available` (and optional `inference_model` label), not a provider marketplace.
+
+    **Retention:** Conversations, messages, and tool traces retained 90 days then purged.
+
+    **Phase 3 ownership:** Triage job HTTP paths live in
+    spec-api-investigation-triage-jobs.openapi.yaml. This document owns copilot conversations
+    and the status endpoint (including triage quota / active-job fields for UI gating).
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: InvestigationAssistant
+    description: Phase 1 copilot conversations and messages
+  - name: InvestigationAssistantAudit
+    description: Tool/model traces for audit
+  - name: InvestigationAssistantMeta
+    description: Status, budgets, capability description
+
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+
+paths:
+  /organizations/{org_id}/decode-stage-artifacts/:
+    get:
+      tags: [InvestigationAssistantMeta]
+      summary: Fetch decode-stage artifact for a search document (notebook tabs UI)
+      operationId: getDecodeStageArtifact
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: index
+          in: query
+          required: true
+          schema: { type: string }
+        - name: doc_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Decode-stage artifact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecodeStageArtifact"
+        "404":
+          description: No artifact for document
+        "403":
+          description: investigation_ai_disabled or org forbidden
+  /organizations/{org_id}/investigation-assistant/status/:
+    get:
+      tags: [InvestigationAssistantMeta]
+      summary: Feature flag, inference, and budget status for UI gating
+      operationId: getInvestigationAssistantStatus
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Status for the authenticated user and org
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantStatus"
+              examples:
+                enabled:
+                  value:
+                    enabled: true
+                    global_enabled: true
+                    organization_enabled: true
+                    read_only: false
+                    leads_enabled: true
+                    triage_jobs_enabled: true
+                    investigation_cases_enabled: true
+                    retention_days: 90
+                    budgets:
+                      max_tool_calls_per_turn: 12
+                      max_wall_clock_seconds: 60
+                      max_model_tokens_in: 8000
+                      max_model_tokens_out: 4000
+                      max_tool_result_bytes: 65536
+                    inference_available: true
+                    inference_model: qwen2.5
+                    triage_jobs_remaining_today: 5
+                    triage_job_budgets:
+                      max_steps: 40
+                      max_wall_clock_seconds: 300
+                      max_model_tokens_in: 32000
+                      max_model_tokens_out: 8000
+                      max_tool_result_bytes: 65536
+                      max_docs_fetched: 100
+                      max_propose_lead_per_job: 10
+                    active_triage_job_id: null
+                    ai_auto_triage_enabled: false
+                    auto_triage_effective: false
+                    auto_triage_last_job_id: null
+                    auto_triage_last_skip_reason: null
+                    auto_triage_banner_message: null
+                phase1_only:
+                  summary: Phase 1 read-only (leads/triage not yet enabled)
+                  value:
+                    enabled: true
+                    global_enabled: true
+                    organization_enabled: true
+                    read_only: true
+                    leads_enabled: false
+                    triage_jobs_enabled: false
+                    investigation_cases_enabled: false
+                    retention_days: 90
+                    budgets:
+                      max_tool_calls_per_turn: 12
+                      max_wall_clock_seconds: 60
+                      max_model_tokens_in: 8000
+                      max_model_tokens_out: 4000
+                      max_tool_result_bytes: 65536
+                    inference_available: true
+                    inference_model: qwen2.5
+                    triage_jobs_remaining_today: 0
+                    triage_job_budgets: null
+                    active_triage_job_id: null
+                    ai_auto_triage_enabled: false
+                    auto_triage_effective: false
+                    auto_triage_last_job_id: null
+                    auto_triage_last_skip_reason: null
+                    auto_triage_banner_message: null
+                auto_triage_on:
+                  summary: Auto-triage enabled and effective
+                  value:
+                    enabled: true
+                    global_enabled: true
+                    organization_enabled: true
+                    read_only: false
+                    leads_enabled: true
+                    triage_jobs_enabled: true
+                    investigation_cases_enabled: true
+                    retention_days: 90
+                    budgets:
+                      max_tool_calls_per_turn: 12
+                      max_wall_clock_seconds: 60
+                      max_model_tokens_in: 8000
+                      max_model_tokens_out: 4000
+                      max_tool_result_bytes: 65536
+                    inference_available: true
+                    inference_model: qwen2.5
+                    triage_jobs_remaining_today: 3
+                    triage_job_budgets:
+                      max_steps: 40
+                      max_wall_clock_seconds: 300
+                      max_model_tokens_in: 32000
+                      max_model_tokens_out: 8000
+                      max_tool_result_bytes: 65536
+                      max_docs_fetched: 100
+                      max_propose_lead_per_job: 10
+                    active_triage_job_id: null
+                    ai_auto_triage_enabled: true
+                    auto_triage_effective: true
+                    auto_triage_last_job_id: job_01hauto
+                    auto_triage_last_skip_reason: null
+                    auto_triage_banner_message: "Auto-triage is on. After detections complete, AI may propose investigation leads for your review."
+                inference_down:
+                  summary: Flags on but Ollama/Qwen unavailable
+                  value:
+                    enabled: true
+                    global_enabled: true
+                    organization_enabled: true
+                    read_only: false
+                    leads_enabled: true
+                    triage_jobs_enabled: true
+                    investigation_cases_enabled: true
+                    retention_days: 90
+                    budgets:
+                      max_tool_calls_per_turn: 12
+                      max_wall_clock_seconds: 60
+                      max_model_tokens_in: 8000
+                      max_model_tokens_out: 4000
+                      max_tool_result_bytes: 65536
+                    inference_available: false
+                    inference_model: qwen2.5
+                    triage_jobs_remaining_today: 5
+                    triage_job_budgets:
+                      max_steps: 40
+                      max_wall_clock_seconds: 300
+                      max_model_tokens_in: 32000
+                      max_model_tokens_out: 8000
+                      max_tool_result_bytes: 65536
+                      max_docs_fetched: 100
+                      max_propose_lead_per_job: 10
+                    active_triage_job_id: null
+                    ai_auto_triage_enabled: true
+                    auto_triage_effective: false
+                    auto_triage_last_job_id: null
+                    auto_triage_last_skip_reason: inference_unavailable
+                    auto_triage_banner_message: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-assistant/conversations/:
+    get:
+      tags: [InvestigationAssistant]
+      summary: List investigation assistant conversations
+      operationId: listInvestigationConversations
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+            default: true
+          description: If true, only conversations created by the current user
+      responses:
+        "200":
+          description: Paginated conversation list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [InvestigationAssistant]
+      summary: Create a conversation bound to the organization
+      operationId: createInvestigationConversation
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationCreateRequest"
+            examples:
+              from_finding:
+                value:
+                  title: "Triage critical finding"
+                  context:
+                    finding_ids: ["abc123finding"]
+                    selected_event_refs:
+                      - index: evtx
+                        doc_id: "evt-001"
+      responses:
+        "201":
+          description: Conversation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /organizations/{org_id}/investigation-assistant/conversations/{conversation_id}/:
+    get:
+      tags: [InvestigationAssistant]
+      summary: Get conversation with messages
+      operationId: getInvestigationConversation
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ConversationId"
+      responses:
+        "200":
+          description: Conversation detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-assistant/conversations/{conversation_id}/messages/:
+    post:
+      tags: [InvestigationAssistant]
+      summary: Send user message and run server-side tool loop
+      description: |
+        Accepts a user turn, runs the platform Ollama/Qwen inference with the Phase 1 allowlisted tools,
+        and returns the assistant message including citations and a summary of tool calls.
+
+        **Idempotency:** Clients SHOULD send `Idempotency-Key` to avoid duplicate turns on retry.
+        Same key + same conversation + same body within 24h returns the original response.
+
+        **Errors:** 429 when org/user budgets exceeded; 413 when a single tool result exceeds
+        `max_tool_result_bytes` before truncation policy can apply (implementation MAY truncate
+        instead and set `truncated: true` on the tool result).
+      operationId: postInvestigationMessage
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ConversationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageCreateRequest"
+            examples:
+              question:
+                value:
+                  content: "What are the highest severity findings on HOST1?"
+      responses:
+        "200":
+          description: Assistant turn completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTurnResponse"
+              examples:
+                with_citations:
+                  value:
+                    user_message:
+                      id: "msg_u1"
+                      role: user
+                      content: "What are the highest severity findings on HOST1?"
+                      created_at: "2026-07-17T18:00:00Z"
+                    assistant_message:
+                      id: "msg_a1"
+                      role: assistant
+                      content: "HOST1 has 2 high-severity findings, including ..."
+                      created_at: "2026-07-17T18:00:05Z"
+                      citations:
+                        - type: finding
+                          id: "find_1"
+                          label: "Suspicious PowerShell"
+                          organization_id: 6
+                        - type: system
+                          id: "42"
+                          label: "HOST1"
+                          organization_id: 6
+                    tool_calls:
+                      - name: list_findings
+                        status: ok
+                        duration_ms: 120
+                        truncated: false
+                    usage:
+                      tool_calls: 1
+                      model_tokens_in: 1200
+                      model_tokens_out: 400
+                      wall_clock_ms: 5100
+                    finish_reason: stop
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          description: Upstream LLM provider failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "504":
+          description: Tool loop exceeded wall-clock budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /organizations/{org_id}/investigation-assistant/conversations/{conversation_id}/trace/:
+    get:
+      tags: [InvestigationAssistantAudit]
+      summary: Audit trace of model turns and tool executions
+      operationId: getInvestigationConversationTrace
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/ConversationId"
+      responses:
+        "200":
+          description: Ordered audit events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationTrace"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-assistant/tools/:
+    get:
+      tags: [InvestigationAssistantMeta]
+      summary: List allowlisted tool definitions
+      description: |
+        Machine-readable tool registry for UI help and tests. Same schemas the model receives
+        (name, description, parameters). Does not expose ES credentials or full cluster mappings.
+
+        Phase 1 tools are always listed when Investigation AI is enabled. When `leads_enabled`
+        is true (Phase 2), the registry MUST also include `propose_lead` (`read_only: false`).
+        When `investigation_cases_enabled` is true (Phase 4, same dual flags), the registry MUST
+        include case write/read tools and Phase 4 read pivots per architecture §Phase 4. MCP catalog
+        is read-only subset — see spec-tool-investigation-mcp.md.
+      operationId: listInvestigationTools
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Tool definitions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolRegistryResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/InvestigationAiDisabled"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Organization id (legacy case id)
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+      description: |
+        Recommended for POST message. Required for Phase 3 triage job create
+        (see spec-api-investigation-triage-jobs.openapi.yaml).
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Authenticated but not allowed (org mismatch / unassigned)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            org_forbidden:
+              value:
+                code: organization_forbidden
+                detail: You do not have access to this organization.
+    InvestigationAiDisabled:
+      description: Feature flag gate failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            disabled:
+              value:
+                code: investigation_ai_disabled
+                detail: Investigation AI is not enabled for this organization.
+    NotFound:
+      description: Organization or conversation not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadRequest:
+      description: Invalid request body or tool arguments
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Budget or rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            budget:
+              value:
+                code: budget_exceeded
+                detail: Max tool calls or tokens exceeded for this turn.
+    PayloadTooLarge:
+      description: Tool result exceeded size budget
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            oversized:
+              value:
+                code: tool_result_too_large
+                detail: Tool result exceeded max_tool_result_bytes.
+
+  schemas:
+    Error:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+
+    AssistantBudgets:
+      type: object
+      required:
+        - max_tool_calls_per_turn
+        - max_wall_clock_seconds
+        - max_model_tokens_in
+        - max_model_tokens_out
+        - max_tool_result_bytes
+      properties:
+        max_tool_calls_per_turn:
+          type: integer
+          default: 12
+        max_wall_clock_seconds:
+          type: integer
+          default: 60
+        max_model_tokens_in:
+          type: integer
+          default: 8000
+        max_model_tokens_out:
+          type: integer
+          default: 4000
+        max_tool_result_bytes:
+          type: integer
+          default: 65536
+          description: Soft cap; implementations SHOULD truncate with truncated=true when possible
+
+    TriageJobBudgetsSummary:
+      type: object
+      description: Default job budgets for UI display (normative maxima in triage-jobs OpenAPI)
+      required:
+        - max_steps
+        - max_wall_clock_seconds
+        - max_model_tokens_in
+        - max_model_tokens_out
+        - max_tool_result_bytes
+        - max_docs_fetched
+        - max_propose_lead_per_job
+      properties:
+        max_steps:
+          type: integer
+          default: 40
+        max_wall_clock_seconds:
+          type: integer
+          default: 300
+        max_model_tokens_in:
+          type: integer
+          default: 32000
+        max_model_tokens_out:
+          type: integer
+          default: 8000
+        max_tool_result_bytes:
+          type: integer
+          default: 65536
+        max_docs_fetched:
+          type: integer
+          default: 100
+        max_propose_lead_per_job:
+          type: integer
+          default: 10
+
+    AssistantStatus:
+      type: object
+      required:
+        - enabled
+        - global_enabled
+        - organization_enabled
+        - read_only
+        - leads_enabled
+        - triage_jobs_enabled
+        - investigation_cases_enabled
+        - retention_days
+        - budgets
+        - inference_available
+        - triage_jobs_remaining_today
+        - ai_auto_triage_enabled
+        - auto_triage_effective
+      properties:
+        enabled:
+          type: boolean
+          description: Effective access (global AND org)
+        global_enabled:
+          type: boolean
+        organization_enabled:
+          type: boolean
+        read_only:
+          type: boolean
+          description: |
+            True when the tool loop has no write tools (Phase 1).
+            False when Phase 2 `propose_lead` is available (`leads_enabled=true`).
+        leads_enabled:
+          type: boolean
+          description: |
+            When true, `propose_lead` is in the allowlist and lead REST APIs are available
+            for this org (same dual flags). UI uses this to gate leads panel CTAs.
+        triage_jobs_enabled:
+          type: boolean
+          description: |
+            When true, Phase 3 triage job APIs are available for this org (same dual flags).
+            UI uses this to gate “Run AI triage”.
+        investigation_cases_enabled:
+          type: boolean
+          description: |
+            When true, Phase 4 Investigation Case REST APIs and case agent write tools are
+            available for this org. Uses the **same dual Investigation AI flags** as Phases 1–3
+            (DEC-AI-022) — not a separate product toggle. UI uses this to gate the Cases module.
+        malware_analysis_enabled:
+          type: boolean
+          description: |
+            Effective malware-analysis capability (Investigation AI dual flags AND optional
+            platform kill-switch INVESTIGATION_MALWARE_ANALYSIS_ENABLED default true AND
+            org.investigation_malware_analysis_enabled). Org enablement is GUI-only via
+            PATCH settings `malware_analysis_enabled`. When false, analysis tools are rejected.
+            See spec-architecture-agentic-malware-analysis.md.
+        malware_analysis_global_enabled:
+          type: boolean
+          description: Platform kill-switch (env); default true. Operators should not require .env for org enablement.
+        malware_analysis_organization_enabled:
+          type: boolean
+          description: Per-org GUI toggle stored on Organization.investigation_malware_analysis_enabled.
+        retention_days:
+          type: integer
+          enum: [90]
+        budgets:
+          $ref: "#/components/schemas/AssistantBudgets"
+        inference_available:
+          type: boolean
+          description: |
+            True when the platform Ollama runtime is reachable and the configured Qwen model
+            is loaded. Not a customer provider marketplace flag.
+        inference_model:
+          type: string
+          nullable: true
+          description: Optional ops label for the configured model tag (e.g. qwen2.5); not a picker
+        triage_jobs_remaining_today:
+          type: integer
+          minimum: 0
+          description: Remaining triage job creates (manual + auto) for this org in the current UTC day
+        ai_auto_triage_enabled:
+          type: boolean
+          description: Org policy toggle from auto-triage settings (default false for new orgs)
+        auto_triage_effective:
+          type: boolean
+          description: |
+            True when global AND org Investigation AI flags AND ai_auto_triage_enabled AND
+            inference_available. UI uses this for analyst banner visibility.
+        auto_triage_last_job_id:
+          type: string
+          nullable: true
+          description: Most recent after_detections triage job id for the org, if any
+        auto_triage_last_skip_reason:
+          type: string
+          nullable: true
+          description: Most recent auto-triage skip reason (see auto-triage-skips API enum)
+        auto_triage_banner_message:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Analyst-facing banner copy when auto_triage_effective=true; null otherwise
+        triage_job_budgets:
+          allOf:
+            - $ref: "#/components/schemas/TriageJobBudgetsSummary"
+          nullable: true
+          description: Present when triage_jobs_enabled; otherwise null
+        active_triage_job_id:
+          type: string
+          nullable: true
+          description: Id of the org’s current queued or running triage job, if any
+
+    ConversationContext:
+      type: object
+      description: Optional UI selection seed; not an authorization boundary
+      properties:
+        finding_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        selected_event_refs:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/EventRef"
+        identity_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: integer
+        system_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: integer
+        host_names:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: >
+            Incident Timeline picker / Elasticsearch system_name labels for the
+            attached Host chip. Present when exactly one Host is selected, even
+            if that label does not resolve to a catalog system_id. Hint only.
+        investigation_case_ids:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: >
+            Phase 4 Investigation Case ids from the host page (hint only).
+            Distinct from ES tenant key case_name / Organization.
+        incident_timeline:
+          type: boolean
+          description: >
+            When true, the Incident Timeline chip is attached. Server MUST prefetch
+            a digest of this Organization's Search records tagged Malicious or
+            Suspicious (full set, not the current Host picker view). Hint only —
+            not an authorization boundary. The picker on the page is reading-only.
+        module:
+          type: string
+          description: UI module id that opened the panel (e.g. search, detections)
+          enum:
+            - overview
+            - search
+            - search-triage
+            - incident-timeline
+            - detections
+            - identities
+            - systems
+            - investigation-cases
+            - other
+
+    EventRef:
+      type: object
+      required: [index, doc_id]
+      properties:
+        index:
+          type: string
+          maxLength: 128
+        doc_id:
+          type: string
+          maxLength: 512
+
+    ConversationCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        context:
+          $ref: "#/components/schemas/ConversationContext"
+
+    Conversation:
+      type: object
+      required: [id, organization_id, created_by, created_at, updated_at, status]
+      properties:
+        id:
+          type: string
+        organization_id:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, archived]
+        context:
+          $ref: "#/components/schemas/ConversationContext"
+        created_by:
+          type: integer
+          description: User id
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ConversationSummary:
+      allOf:
+        - $ref: "#/components/schemas/Conversation"
+        - type: object
+          properties:
+            message_count:
+              type: integer
+            last_message_preview:
+              type: string
+              maxLength: 240
+
+    ConversationListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationSummary"
+
+    Citation:
+      type: object
+      required: [type, id, organization_id]
+      properties:
+        type:
+          type: string
+          enum: [finding, document, identity, system, detection_run, other]
+        id:
+          type: string
+          description: Finding id, ES doc id, identity id, etc.
+        index:
+          type: string
+          description: Required when type=document
+        label:
+          type: string
+        organization_id:
+          type: integer
+        url_hint:
+          type: string
+          description: Optional relative UI path hint for the frontend
+
+    Message:
+      type: object
+      required: [id, role, content, created_at]
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant, system]
+        content:
+          type: string
+          maxLength: 32000
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        created_at:
+          type: string
+          format: date-time
+
+    ConversationDetail:
+      allOf:
+        - $ref: "#/components/schemas/Conversation"
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: "#/components/schemas/Message"
+
+    MessageCreateRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 16000
+        context_patch:
+          $ref: "#/components/schemas/ConversationContext"
+          description: Optional update to selected finding/event context for this turn
+
+    ToolCallSummary:
+      type: object
+      required: [name, status, duration_ms, truncated]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ok, error, rejected, truncated]
+        duration_ms:
+          type: integer
+        truncated:
+          type: boolean
+        error_code:
+          type: string
+          nullable: true
+
+    TurnUsage:
+      type: object
+      required: [tool_calls, model_tokens_in, model_tokens_out, wall_clock_ms]
+      properties:
+        tool_calls:
+          type: integer
+        model_tokens_in:
+          type: integer
+        model_tokens_out:
+          type: integer
+        wall_clock_ms:
+          type: integer
+
+    MessageTurnResponse:
+      type: object
+      required: [user_message, assistant_message, tool_calls, usage, finish_reason]
+      properties:
+        user_message:
+          $ref: "#/components/schemas/Message"
+        assistant_message:
+          $ref: "#/components/schemas/Message"
+        tool_calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolCallSummary"
+        usage:
+          $ref: "#/components/schemas/TurnUsage"
+        finish_reason:
+          type: string
+          enum: [stop, budget_tools, budget_tokens, budget_time, provider_error, refused]
+
+    TraceEvent:
+      type: object
+      required: [id, kind, created_at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [model_turn, tool_call, tool_result, policy_reject, error]
+        created_at:
+          type: string
+          format: date-time
+        tool_name:
+          type: string
+        arguments:
+          type: object
+          additionalProperties: true
+          description: Tool args after server validation; must not invent tenant scope
+        result_meta:
+          type: object
+          properties:
+            status:
+              type: string
+            truncated:
+              type: boolean
+            byte_size:
+              type: integer
+            hit_count:
+              type: integer
+        model_role:
+          type: string
+        content_preview:
+          type: string
+          maxLength: 500
+          description: Optional short preview; full forensic dumps may be omitted from list views
+
+    ConversationTrace:
+      type: object
+      required: [conversation_id, events]
+      properties:
+        conversation_id:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraceEvent"
+
+    # --- Tool registry (Phase 1 allowlist) ---
+
+    ToolParameterSchema:
+      type: object
+      description: JSON Schema fragment for tool arguments
+      additionalProperties: true
+
+    ToolDefinition:
+      type: object
+      required: [name, description, read_only, parameters, wraps, errors]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        read_only:
+          type: boolean
+        wraps:
+          type: string
+          description: Existing backend module/path or "new thin wrapper"
+        parameters:
+          $ref: "#/components/schemas/ToolParameterSchema"
+        errors:
+          type: array
+          items:
+            type: string
+          description: Error codes this tool may surface
+        idempotent:
+          type: boolean
+          default: true
+
+    ToolRegistryResponse:
+      type: object
+      required: [tools]
+      properties:
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolDefinition"
+          example:
+            - name: search_org
+              description: >
+                Search organization-scoped OCSF documents via constrained ES DSL.
+                Server injects case_name; client/model case_name MUST NOT authorize.
+              read_only: true
+              wraps: "processor.search_proxy.search_dsl + tenant_es (thin wrapper)"
+              idempotent: true
+              parameters:
+                type: object
+                required: [query]
+                properties:
+                  query:
+                    type: object
+                    description: ES DSL query clause or full body.query; server merges tenant filter
+                  indices:
+                    type: array
+                    items:
+                      type: string
+                    description: >
+                      Optional allowlisted index names (e.g. evtx, mft, findings).
+                      Reject _all and cross-cluster patterns.
+                  size:
+                    type: integer
+                    minimum: 1
+                    maximum: 50
+                    default: 20
+                  natural_language_hint:
+                    type: string
+                    maxLength: 500
+                    description: Optional hint for server-side constrained query assist; MUST NOT bypass DSL limits
+              errors: [validation_error, index_not_allowed, tool_result_too_large, search_failed]
+            - name: get_document
+              description: Fetch one document by index and id within the organization tenant.
+              read_only: true
+              wraps: "new thin wrapper over ES get + case_name verify (search_proxy patterns)"
+              idempotent: true
+              parameters:
+                type: object
+                required: [index, doc_id]
+                properties:
+                  index:
+                    type: string
+                  doc_id:
+                    type: string
+              errors: [not_found, tenant_mismatch, index_not_allowed, tool_result_too_large]
+            - name: list_findings
+              description: List detection findings for the organization with filters.
+              read_only: true
+              wraps: "processor.views_detection.org_detection_findings_list"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  system_name:
+                    type: string
+                  rule_id:
+                    type: string
+                  severity_id_min:
+                    type: integer
+                  since:
+                    type: string
+                    format: date-time
+                  until:
+                    type: string
+                    format: date-time
+                  page:
+                    type: integer
+                    default: 1
+                  page_size:
+                    type: integer
+                    maximum: 50
+                    default: 25
+              errors: [validation_error]
+            - name: get_finding
+              description: Get finding detail including source document references when available.
+              read_only: true
+              wraps: "processor.views_detection.org_detection_finding_detail"
+              idempotent: true
+              parameters:
+                type: object
+                required: [finding_id]
+                properties:
+                  finding_id:
+                    type: string
+              errors: [not_found, tenant_mismatch]
+            - name: list_identities
+              description: List or lookup identities for the organization.
+              read_only: true
+              wraps: "organization identities list/lookup APIs (spec-api-identity)"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  q:
+                    type: string
+                  sid:
+                    type: string
+                  filter:
+                    type: string
+                    enum: [users_only, machine_only, all]
+                  page_size:
+                    type: integer
+                    maximum: 50
+                    default: 25
+              errors: [validation_error]
+            - name: get_identity
+              description: >
+                Get identity detail; optionally include a bounded activity sample
+                (size capped server-side).
+              read_only: true
+              wraps: "organization identity detail + activity APIs"
+              idempotent: true
+              parameters:
+                type: object
+                required: [identity_id]
+                properties:
+                  identity_id:
+                    type: integer
+                  include_activity:
+                    type: boolean
+                    default: false
+                  activity_size:
+                    type: integer
+                    maximum: 50
+                    default: 20
+              errors: [not_found, tenant_mismatch]
+            - name: describe_capability
+              description: >
+                Explain available tools, OCSF class hints, and meaning of search_blob.
+                MUST NOT dump secrets, credentials, or full unrestricted ES mappings.
+              read_only: true
+              wraps: "static help bundle and/or OCSF catalog API when available"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  topic:
+                    type: string
+                    enum: [tools, ocsf_classes, search_blob, indices, limitations, windows_evtx_hunt]
+              errors: [validation_error]
+            - name: propose_lead
+              description: >
+                Phase 2 only. Create an investigation Lead / Hypothesis in proposed status
+                for the current organization. Does NOT accept the lead, create detections,
+                mutate findings, or write to Elasticsearch findings indices. Human must
+                accept or dismiss via the Investigation Leads API. Server MUST set
+                conversation_id from the current conversation (model MUST NOT supply
+                organization_id or conversation_id for authorization). organization_id
+                on citations MUST match the conversation org or be overwritten/validated
+                server-side. Tool execution MUST be audited in the conversation trace.
+              read_only: false
+              wraps: "investigation leads store (spec-api-investigation-leads) create proposed"
+              idempotent: false
+              parameters:
+                type: object
+                required: [title, summary]
+                properties:
+                  title:
+                    type: string
+                    maxLength: 200
+                  summary:
+                    type: string
+                    maxLength: 8000
+                    description: Hypothesis body; treat as untrusted text if derived from evidence
+                  citations:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      required: [type, id]
+                      properties:
+                        type:
+                          type: string
+                          enum: [finding, document, identity, system, detection_run, other]
+                        id:
+                          type: string
+                        index:
+                          type: string
+                          description: Required when type=document
+                        label:
+                          type: string
+                  search_pivot:
+                    type: object
+                    required: [query]
+                    properties:
+                      query:
+                        type: string
+                        maxLength: 2000
+                      indices:
+                        type: array
+                        maxItems: 20
+                        items:
+                          type: string
+              errors:
+                - validation_error
+                - investigation_ai_disabled
+                - leads_disabled
+                - tool_result_too_large
+                - inference_unavailable
+            - name: get_timeline_window
+              description: >
+                Time-bounded activity window for host and/or user across indexed forensic artifacts.
+                When a suspicious logon or interactive session is identified on a host, call with that
+                host and since/until bracketing the session to surface follow-on execution, file drops,
+                persistence, and network activity. Server injects case_name; capped hits — no ES writes.
+              read_only: true
+              wraps: "search_dsl + time/host filters (tenant-scoped)"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  host:
+                    type: string
+                  host_name:
+                    type: string
+                  user:
+                    type: string
+                  user_name:
+                    type: string
+                  since:
+                    type: string
+                    format: date-time
+                  until:
+                    type: string
+                    format: date-time
+                  size:
+                    type: integer
+                    maximum: 50
+                    default: 25
+              errors: [validation_error, index_not_allowed, tool_result_too_large, search_failed]
+            - name: list_filevault_metadata
+              description: >
+                Phase 4 read pivot. List FileVault-related metadata documents only (no full disk reads).
+              read_only: true
+              wraps: "constrained search_org on filevault metadata indices"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  host_name:
+                    type: string
+                  size:
+                    type: integer
+                    maximum: 50
+                    default: 25
+              errors: [validation_error, tool_result_too_large, search_failed]
+            - name: summarize_network_activity
+              description: >
+                Phase 4 read pivot. Aggregated network connection summaries for the org (bounded).
+              read_only: true
+              wraps: "constrained search/aggs wrapper"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  host_name:
+                    type: string
+                  since:
+                    type: string
+                    format: date-time
+                  until:
+                    type: string
+                    format: date-time
+              errors: [validation_error, tool_result_too_large, search_failed]
+            - name: search_evtx
+              description: >
+                Phase 4 EVTX read. Search EVTX index with server-injected case_name (SEC-EVT-001).
+              read_only: true
+              wraps: "search_dsl on evtx index + tenant filter"
+              idempotent: true
+              parameters:
+                type: object
+                required: [query]
+                properties:
+                  query:
+                    type: object
+                  limit:
+                    type: integer
+                    maximum: 50
+                    default: 25
+              errors: [validation_error, tenant_mismatch, tool_result_too_large, search_failed]
+            - name: get_evtx_event
+              description: Get one EVTX document by id within org tenant.
+              read_only: true
+              wraps: "ES get + case_name verify"
+              idempotent: true
+              parameters:
+                type: object
+                required: [doc_id]
+                properties:
+                  doc_id:
+                    type: string
+              errors: [not_found, tenant_mismatch, tool_result_too_large]
+            - name: create_investigation_case
+              description: >
+                Phase 4 only. Create an open Investigation Case for the current organization.
+                Agent MAY use when severity/confidence warrants — not required for every lead.
+                Does NOT merge cases, accept leads, or write to ES findings. MCP: NOT exposed.
+              read_only: false
+              wraps: "investigation cases store (spec-api-investigation-cases)"
+              idempotent: false
+              parameters:
+                type: object
+                required: [title, summary, severity]
+                properties:
+                  title:
+                    type: string
+                    maxLength: 200
+                  summary:
+                    type: string
+                    maxLength: 8000
+                  severity:
+                    type: string
+                    enum: [low, medium, high, critical]
+                  evidence_citations:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  identity_refs:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  iocs:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  malware_families:
+                    type: array
+                    maxItems: 10
+                    items:
+                      type: object
+              errors:
+                - validation_error
+                - investigation_ai_disabled
+                - ioc_missing_citation
+                - malware_family_missing_citation
+                - inference_unavailable
+            - name: add_investigation_case_members
+              description: >
+                Phase 4. Add evidence citations, identity refs, IOCs, and/or malware-family
+                attributions to an open case. Each IOC and malware family MUST include citations.
+              read_only: false
+              wraps: "investigation cases member endpoints"
+              idempotent: true
+              parameters:
+                type: object
+                required: [case_id]
+                properties:
+                  case_id:
+                    type: string
+                  evidence_citations:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  identity_refs:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  iocs:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  malware_families:
+                    type: array
+                    maxItems: 10
+                    items:
+                      type: object
+              errors:
+                - validation_error
+                - not_found
+                - case_already_terminal
+                - ioc_missing_citation
+                - malware_family_missing_citation
+            - name: append_investigation_case_history
+              description: >
+                Phase 4. Append summarized history entry with optional trace pointer to
+                conversation or triage job trace — not a full trace dump.
+              read_only: false
+              wraps: "investigation cases history POST"
+              idempotent: false
+              parameters:
+                type: object
+                required: [case_id, entry_type, summary]
+                properties:
+                  case_id:
+                    type: string
+                  entry_type:
+                    type: string
+                    enum: [hypothesis, pivot, finding_review, tool_summary, conclusion, merge_note, human_note]
+                  summary:
+                    type: string
+                    maxLength: 8000
+                  citations:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                  trace_pointer:
+                    type: object
+              errors: [validation_error, not_found, case_already_terminal]
+            - name: link_investigation_case_lead
+              description: Link an investigation lead to a case (same org). Idempotent.
+              read_only: false
+              wraps: "investigation cases link lead POST"
+              idempotent: true
+              parameters:
+                type: object
+                required: [case_id, lead_id]
+                properties:
+                  case_id:
+                    type: string
+                  lead_id:
+                    type: string
+              errors: [not_found, case_already_terminal]
+            - name: link_investigation_case_triage_job
+              description: Link a triage job (Investigation Run) to a case. Idempotent.
+              read_only: false
+              wraps: "investigation cases link triage job POST"
+              idempotent: true
+              parameters:
+                type: object
+                required: [case_id, triage_job_id]
+                properties:
+                  case_id:
+                    type: string
+                  triage_job_id:
+                    type: string
+              errors: [not_found, case_already_terminal]
+            - name: propose_investigation_case_merge
+              description: >
+                Phase 4. Propose merging two or more cases within the org. Human MUST confirm
+                via cases REST — no auto-merge. Cross-org FORBIDDEN.
+              read_only: false
+              wraps: "investigation cases merge-proposals POST"
+              idempotent: false
+              parameters:
+                type: object
+                required: [survivor_case_id, merged_case_ids]
+                properties:
+                  survivor_case_id:
+                    type: string
+                  merged_case_ids:
+                    type: array
+                    minItems: 1
+                    maxItems: 10
+                    items:
+                      type: string
+                  rationale:
+                    type: string
+                    maxLength: 4000
+              errors: [validation_error, not_found, merge_invalid, merge_cross_org_forbidden]
+            - name: list_investigation_cases
+              description: List/filter Investigation Cases for the current organization.
+              read_only: true
+              wraps: "investigation cases list GET"
+              idempotent: true
+              parameters:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [open, merged, closed]
+                  severity:
+                    type: string
+                    enum: [low, medium, high, critical]
+                  page_size:
+                    type: integer
+                    maximum: 50
+                    default: 25
+              errors: [validation_error, investigation_ai_disabled]
+            - name: get_investigation_case
+              description: Get Investigation Case detail including members.
+              read_only: true
+              wraps: "investigation cases detail GET"
+              idempotent: true
+              parameters:
+                type: object
+                required: [case_id]
+                properties:
+                  case_id:
+                    type: string
+              errors: [not_found, investigation_ai_disabled]
+            - name: decode_base64_blob
+              description: >
+                Opt-in malware analysis. Decode a candidate Base64/Base64url substring
+                (not whole EVTX dumps). Returns capped preview, sha256, entropy, structure_hints.
+                Django/Celery only — not MCP. Requires malware-analysis dual flags.
+              read_only: true
+              wraps: "in-process base64 decode"
+              idempotent: true
+              parameters:
+                type: object
+                required: [blob]
+                properties:
+                  blob: { type: string, maxLength: 524288 }
+                  encoding: { type: string, enum: [base64, base64url], default: base64 }
+                  strip_whitespace: { type: boolean, default: true }
+                  document_ref:
+                    type: object
+                    properties:
+                      index: { type: string }
+                      doc_id: { type: string }
+              errors: [invalid_arguments, decode_failed, blob_too_large, malware_analysis_disabled]
+            - name: calculate_entropy
+              description: Shannon entropy (0–8) for a Base64/hex blob; hint high when ≥ 6.8.
+              read_only: true
+              wraps: "in-process entropy"
+              idempotent: true
+              parameters:
+                type: object
+                required: [blob, blob_format]
+                properties:
+                  blob: { type: string, maxLength: 524288 }
+                  blob_format: { type: string, enum: [base64, hex] }
+              errors: [invalid_arguments, blob_too_large, malware_analysis_disabled]
+            - name: xor_bruteforce_search
+              description: Single-byte XOR search for MZ/PE or common shellcode stubs. Capped matches/time.
+              read_only: true
+              wraps: "in-process xor search"
+              idempotent: true
+              parameters:
+                type: object
+                required: [blob, blob_format]
+                properties:
+                  blob: { type: string, maxLength: 524288 }
+                  blob_format: { type: string, enum: [base64, hex] }
+                  key_mode: { type: string, enum: [single_byte], default: single_byte }
+                  max_keys: { type: integer, maximum: 256, default: 256 }
+              errors: [invalid_arguments, blob_too_large, search_timeout, malware_analysis_disabled]
+            - name: scan_yara_signatures
+              description: Scan bytes against git-shipped platform_stager_v1 YARA pack (synthetic/generic).
+              read_only: true
+              wraps: "in-process yara-python"
+              idempotent: true
+              parameters:
+                type: object
+                required: [blob, blob_format]
+                properties:
+                  blob: { type: string, maxLength: 524288 }
+                  blob_format: { type: string, enum: [base64, hex] }
+                  rule_pack: { type: string, default: platform_stager_v1 }
+              errors: [invalid_arguments, blob_too_large, rule_pack_unknown, yara_unavailable, malware_analysis_disabled]
+            - name: emulate_shellcode_speakeasy
+              description: >
+                Emulate shellcode/PE via Speakeasy HTTP sidecar (no host detonation, no egress).
+                Returns APIs, emulated network_events, memory_strings. Django/Celery only — not MCP.
+              read_only: true
+              wraps: "SPEAKEASY_SANDBOX_URL POST /v1/emulate"
+              idempotent: false
+              parameters:
+                type: object
+                required: [payload_b64]
+                properties:
+                  payload_b64: { type: string, maxLength: 524288 }
+                  arch: { type: string, enum: [x64, x86, auto], default: auto }
+                  document_ref:
+                    type: object
+                    properties:
+                      index: { type: string }
+                      doc_id: { type: string }
+              errors:
+                - invalid_arguments
+                - blob_too_large
+                - sandbox_unavailable
+                - emulation_timeout
+                - emulation_failed
+                - malware_analysis_disabled
+
+    ProposeLeadToolResult:
+      type: object
+      description: |
+        Shape returned to the model (and summarized in tool_calls) after propose_lead.
+        Full Lead resource is available via leads API GET.
+      required: [lead_id, status, source]
+      properties:
+        lead_id:
+          type: string
+        status:
+          type: string
+          enum: [proposed]
+        source:
+          type: string
+          enum: [ai_proposed]
+        title:
+          type: string
+
+    DecodeStageArtifact:
+      type: object
+      required: [document_ref, stages, default_stage_id]
+      properties:
+        document_ref:
+          type: object
+          required: [index, doc_id, organization_id]
+          properties:
+            index: { type: string }
+            doc_id: { type: string }
+            organization_id: { type: integer }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [id, label, kind, preview]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              kind: { type: string }
+              preview: { type: string }
+              sha256: { type: string }
+              byte_length: { type: integer }
+        default_stage_id: { type: string }
+        source: { type: string }
+        job_id: { type: string, nullable: true }
+        updated_at: { type: string, format: date-time }

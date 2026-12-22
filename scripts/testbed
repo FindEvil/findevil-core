@@ -1,0 +1,617 @@
+#!/usr/bin/env bash
+# Run the local parser testbed against a private artifact library (#320).
+#
+# Usage (macOS / Docker Desktop):
+#   export TESTBED_CORPUS="$HOME/Documents/fe-artifact-library"
+#   ./scripts/testbed
+#
+# Single- vs multi-core (fair: compose service cpus + parser thread cap):
+#   ./scripts/testbed --cores 1,4
+#   ./scripts/testbed --cores 1,all
+#
+# Sink (default dry = fake ES count sink, network_mode=none):
+#   ./scripts/testbed --sink dry --cores 1,4
+#   ./scripts/testbed --sink es-local --cores 1,4   # real ES on internal network
+#
+# Folder of MFT files example:
+#   export TESTBED_CORPUS="$HOME/Documents/fe-artifact-library/mft"
+#   ./scripts/testbed --cores 1,4
+#
+# Optional:
+#   TESTBED_RESULTS_DIR="$HOME/Documents/fe-testbed-results" ./scripts/testbed
+#   ./scripts/testbed --limit 50
+#   ./scripts/testbed --cores 1,4 --repeats 3
+#   ./scripts/testbed --save-baseline          # pin this successful run
+#   ./scripts/testbed --clear-baseline         # drop the pin for corpus+sink
+#   ./scripts/testbed --compare-previous       # also diff vs last successful run
+# Pin an older run without re-parsing (manage.py / container):
+#   python manage.py testbed --save-baseline-from runs/<YYYY-MM-DD_HHMMSS>_<sink>_<sha>
+#
+# Each run writes into its own folder (#476):
+#   testbed-results/runs/<YYYY-MM-DD_HHMMSS>_<sink>_<sha>/
+# with testbed-results/latest → that folder (or latest.txt if symlinks fail).
+# Salt and pinned baselines stay at the results root. Nothing is deleted
+# automatically except temporary testbed-cpus-*.yml inside the current run.
+#
+# Always rebuilds the testbed image first (cached layers = cheap) so a Mac
+# checkout after #337 does not hit "unrecognized arguments: --sink". Progress
+# lines are live (PYTHONUNBUFFERED) and mirrored to the run folder's log.
+#
+# Output is content-free (salted hashes only). Never commit real evidence.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+# shellcheck source=testbed-cpu-override.sh
+source "$ROOT/scripts/testbed-cpu-override.sh"
+
+if [[ -z "${TESTBED_CORPUS:-}" ]]; then
+  echo "error: set TESTBED_CORPUS to the folder that holds your artifact library." >&2
+  echo "example: export TESTBED_CORPUS=\"\$HOME/Documents/fe-artifact-library\"" >&2
+  exit 1
+fi
+
+if [[ ! -d "$TESTBED_CORPUS" ]]; then
+  echo "error: TESTBED_CORPUS is not a directory: $TESTBED_CORPUS" >&2
+  exit 1
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "error: docker is not installed or not on PATH." >&2
+  echo "Install Docker Desktop for Mac, then re-run ./scripts/testbed." >&2
+  exit 1
+fi
+
+if ! docker compose version >/dev/null 2>&1; then
+  echo "error: 'docker compose' (Compose v2+/v5.x plugin) is required." >&2
+  echo "Docker Desktop includes it; classic 'docker-compose' alone is not enough." >&2
+  exit 1
+fi
+
+RESULTS_DIR="${TESTBED_RESULTS_DIR:-$ROOT/testbed-results}"
+mkdir -p "$RESULTS_DIR"
+
+export TESTBED_CORPUS
+export TESTBED_RESULTS_DIR="$RESULTS_DIR"
+export GIT_SHA="${GIT_SHA:-$(git rev-parse --short=12 HEAD 2>/dev/null || true)}"
+
+# Detect host logical cores (macOS / Linux)
+if [[ -z "${TESTBED_MACHINE_CORES:-}" ]]; then
+  if command -v nproc >/dev/null 2>&1; then
+    TESTBED_MACHINE_CORES="$(nproc)"
+  elif command -v sysctl >/dev/null 2>&1; then
+    TESTBED_MACHINE_CORES="$(sysctl -n hw.logicalcpu 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)"
+  else
+    TESTBED_MACHINE_CORES=1
+  fi
+fi
+export TESTBED_MACHINE_CORES
+
+# Docker engine may have fewer CPUs than the host (common on CI / Desktop VMs).
+# Cap the plan so we never request e.g. cpus: 4.0 on a 2-CPU engine.
+DOCKER_NCPU="$(docker info --format '{{.NCPU}}' 2>/dev/null || true)"
+if [[ "$DOCKER_NCPU" =~ ^[0-9]+$ ]] && [[ "$DOCKER_NCPU" -ge 1 ]]; then
+  if [[ "$DOCKER_NCPU" -lt "$TESTBED_MACHINE_CORES" ]]; then
+    echo "Note: Docker engine reports ${DOCKER_NCPU} CPUs; capping core plan (was ${TESTBED_MACHINE_CORES})."
+    TESTBED_MACHINE_CORES="$DOCKER_NCPU"
+    export TESTBED_MACHINE_CORES
+  fi
+fi
+
+# Split --cores / --repeats / --sink / baseline flags from other args.
+CORES_SPEC="1,all"
+REPEATS=3
+SINK="${TESTBED_SINK:-dry}"
+SAVE_BASELINE=0
+CLEAR_BASELINE=0
+COMPARE_PREVIOUS=0
+FINALIZE_ONLY=0
+PASSTHRU=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --cores)
+      CORES_SPEC="${2:-}"
+      shift 2
+      ;;
+    --cores=*)
+      CORES_SPEC="${1#*=}"
+      shift
+      ;;
+    --repeats)
+      REPEATS="${2:-3}"
+      shift 2
+      ;;
+    --repeats=*)
+      REPEATS="${1#*=}"
+      shift
+      ;;
+    --sink)
+      SINK="${2:-dry}"
+      shift 2
+      ;;
+    --sink=*)
+      SINK="${1#*=}"
+      shift
+      ;;
+    --save-baseline)
+      SAVE_BASELINE=1
+      shift
+      ;;
+    --clear-baseline)
+      CLEAR_BASELINE=1
+      shift
+      ;;
+    --compare-previous)
+      COMPARE_PREVIOUS=1
+      shift
+      ;;
+    --finalize-only)
+      FINALIZE_ONLY=1
+      PASSTHRU+=("$1")
+      shift
+      ;;
+    *)
+      PASSTHRU+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [[ "$SAVE_BASELINE" -eq 1 && "$CLEAR_BASELINE" -eq 1 ]]; then
+  echo "error: use only one of --save-baseline or --clear-baseline" >&2
+  exit 1
+fi
+
+# Content-free corpus key (host path fingerprint). Inside the container the mount
+# is always /corpus, so the host must pass this for per-corpus baselines (#373).
+if [[ -z "${TESTBED_CORPUS_FP:-}" ]]; then
+  TESTBED_CORPUS_FP="$(
+    python3 - <<'PY'
+import hashlib, os
+path = os.path.realpath(os.environ["TESTBED_CORPUS"])
+print(hashlib.sha256(path.encode("utf-8")).hexdigest()[:16])
+PY
+  )"
+fi
+export TESTBED_CORPUS_FP
+
+SINK="$(echo "$SINK" | tr '[:upper:]' '[:lower:]')"
+case "$SINK" in
+  dry|fake|count)
+    SINK="dry"
+    BASE_COMPOSE=(
+      docker compose
+      -f docker-compose.yml
+      -f docker-compose.testbed.yml
+      --profile testbed
+    )
+    TESTBED_SERVICE="testbed"
+    ;;
+  es-local|es|elasticsearch)
+    SINK="es-local"
+    BASE_COMPOSE=(
+      docker compose
+      -f docker-compose.yml
+      -f docker-compose.testbed-es.yml
+      --profile testbed-es
+    )
+    TESTBED_SERVICE="testbed"
+    ;;
+  *)
+    echo "error: unknown --sink '$SINK' (expected dry or es-local)" >&2
+    exit 1
+    ;;
+esac
+export TESTBED_SINK="$SINK"
+
+# --clear-baseline: drop the pin for this corpus+sink without running parsers.
+if [[ "$CLEAR_BASELINE" -eq 1 ]]; then
+  BASELINE_FILE="$RESULTS_DIR/testbed-baseline-${SINK}-${TESTBED_CORPUS_FP}.json"
+  if [[ -f "$BASELINE_FILE" ]]; then
+    rm -f "$BASELINE_FILE"
+    echo "Cleared pinned baseline for sink=${SINK}"
+  else
+    echo "No pinned baseline to clear for sink=${SINK}"
+  fi
+  exit 0
+fi
+
+# Resolve "all" → machine cores; produce unique sorted list
+resolve_cores() {
+  local spec="$1"
+  local available="$2"
+  local -a out=()
+  local IFS=','
+  local part token
+  # shellcheck disable=SC2086
+  for part in $spec; do
+    token="$(echo "$part" | tr '[:upper:]' '[:lower:]')"
+    token="${token#"${token%%[![:space:]]*}"}"
+    token="${token%"${token##*[![:space:]]}"}"
+    if [[ -z "$token" ]]; then
+      continue
+    fi
+    if [[ "$token" == "all" || "$token" == "max" ]]; then
+      out+=("$available")
+    elif [[ "$token" =~ ^[0-9]+$ ]] && [[ "$token" -ge 1 ]]; then
+      if [[ "$token" -gt "$available" ]]; then
+        out+=("$available")
+      else
+        out+=("$token")
+      fi
+    else
+      echo "error: invalid --cores token: $part" >&2
+      exit 1
+    fi
+  done
+  if [[ ${#out[@]} -eq 0 ]]; then
+    out=(1 "$available")
+  fi
+  # Unique sorted
+  printf '%s\n' "${out[@]}" | sort -n -u | tr '\n' ' '
+}
+
+CORE_PLAN_STR="$(resolve_cores "$CORES_SPEC" "$TESTBED_MACHINE_CORES")"
+# shellcheck disable=SC2206
+CORE_PLAN=($CORE_PLAN_STR)
+
+# --- One folder per run (#476 / Spec v2 items 1, 3, 7) ---
+# Stamp is host local time, taken once. Sha = GIT_SHA cut to 12 lowercase hex, else nogit.
+testbed_folder_sha() {
+  local raw="${1:-}"
+  local lowered
+  lowered="$(printf '%s' "$raw" | tr '[:upper:]' '[:lower:]')"
+  if [[ -z "$lowered" || ! "$lowered" =~ ^[0-9a-f]+$ ]]; then
+    echo "nogit"
+    return
+  fi
+  echo "${lowered:0:12}"
+}
+
+FOLDER_SHA="$(testbed_folder_sha "${GIT_SHA:-}")"
+# Local wall-clock stamp for the folder name + ISO local + TZ offset for env.
+RUN_FOLDER_STAMP="$(date +%Y-%m-%d_%H%M%S)"
+TESTBED_RUN_STAMP="$(date +%Y-%m-%dT%H:%M:%S)"
+TESTBED_RUN_TZ="$(date +%z)"
+export TESTBED_RUN_STAMP TESTBED_RUN_TZ
+
+mkdir -p "$RESULTS_DIR/runs"
+RUN_BASE="${RUN_FOLDER_STAMP}_${SINK}_${FOLDER_SHA}"
+RUN_NAME="$RUN_BASE"
+RUN_HOST_DIR="$RESULTS_DIR/runs/$RUN_NAME"
+if ! mkdir "$RUN_HOST_DIR" 2>/dev/null; then
+  suffix=2
+  while true; do
+    RUN_NAME="${RUN_BASE}-${suffix}"
+    RUN_HOST_DIR="$RESULTS_DIR/runs/$RUN_NAME"
+    if mkdir "$RUN_HOST_DIR" 2>/dev/null; then
+      break
+    fi
+    suffix=$((suffix + 1))
+    if [[ "$suffix" -gt 1000 ]]; then
+      echo "error: could not allocate a unique run folder under $RESULTS_DIR/runs" >&2
+      exit 1
+    fi
+  done
+fi
+TESTBED_RUN_DIR="runs/${RUN_NAME}"
+export TESTBED_RUN_DIR
+RUN_REL="$TESTBED_RUN_DIR"
+
+# latest pointer: refuse a real directory; prefer relative symlink; else latest.txt.
+LATEST_LINK="$RESULTS_DIR/latest"
+if [[ -e "$LATEST_LINK" && ! -L "$LATEST_LINK" ]]; then
+  echo "error: $LATEST_LINK exists and is not a symlink; refuse to replace it" >&2
+  exit 1
+fi
+if ln -sfn "$RUN_REL" "$LATEST_LINK" 2>/dev/null; then
+  rm -f "$RESULTS_DIR/latest.txt"
+else
+  printf '%s\n' "$RUN_REL" >"$RESULTS_DIR/latest.txt"
+fi
+
+# Run log lives inside the run folder. Container sees it under /results/runs/<name>/.
+LOG_STAMP="$(date -u +%Y%m%dT%H%M%SZ 2>/dev/null || date +%Y%m%dT%H%M%S)"
+HOST_RUN_LOG="$RUN_HOST_DIR/testbed-run-${LOG_STAMP}.log"
+CONTAINER_RUN_LOG="/results/${RUN_REL}/testbed-run-${LOG_STAMP}.log"
+export TESTBED_RUN_LOG="$CONTAINER_RUN_LOG"
+: >"$HOST_RUN_LOG"
+
+ES_STOPPED=0
+print_run_paths() {
+  {
+    echo
+    echo "Run folder: $RUN_HOST_DIR"
+    echo "Sink:       $SINK"
+    echo "Scorecard:  $RUN_HOST_DIR/testbed-scorecard.md"
+    echo "JSON:       $RUN_HOST_DIR/testbed-results.json"
+    echo "Run log:    $HOST_RUN_LOG"
+  } | tee -a "$HOST_RUN_LOG" 2>/dev/null || true
+}
+
+stop_es_local_if_needed() {
+  if [[ "$ES_STOPPED" -eq 1 ]]; then
+    return 0
+  fi
+  if [[ "$SINK" == "es-local" ]]; then
+    echo "=== Stopping internal Elasticsearch ===" | tee -a "$HOST_RUN_LOG" 2>/dev/null || true
+    "${BASE_COMPOSE[@]}" stop testbed-es >/dev/null 2>&1 || true
+    "${BASE_COMPOSE[@]}" rm -f testbed-es >/dev/null 2>&1 || true
+  fi
+  ES_STOPPED=1
+}
+
+on_exit() {
+  local rc=$?
+  print_run_paths
+  if [[ "${KEEP_RC:-}" =~ ^[0-9]+$ ]] && [[ "$KEEP_RC" -ne 0 ]]; then
+    echo "Note:      finalize exit $KEEP_RC (results may still have been written)" | tee -a "$HOST_RUN_LOG" 2>/dev/null || true
+  fi
+  stop_es_local_if_needed
+  exit "$rc"
+}
+trap on_exit EXIT
+
+log_banner() {
+  # shellcheck disable=SC2129
+  {
+    echo "Corpus:  $TESTBED_CORPUS (read-only in container)"
+    echo "Results: $TESTBED_RESULTS_DIR"
+    echo "Run dir: $RUN_HOST_DIR"
+    if [[ "$SINK" == "es-local" ]]; then
+      echo "Sink:    es-local (real Elasticsearch on internal compose network; no internet egress)"
+      echo "Network: internal-only (fe_testbed_internal)"
+    else
+      echo "Sink:    dry (fake ES count sink — parse/serialize only)"
+      echo "Network: disabled (compose network_mode=none)"
+    fi
+    echo "Machine cores: $TESTBED_MACHINE_CORES"
+    echo "Core plan: ${CORE_PLAN[*]} (compose service cpus + FE_PARSER_THREADS per pass)"
+    echo "Repeats: $REPEATS (median; warm-up discarded)"
+    echo "Run log: $HOST_RUN_LOG"
+    echo
+  } | tee -a "$HOST_RUN_LOG"
+}
+log_banner
+
+# #476: do not delete pass JSON from earlier runs. Only clean CPU override YAMLs
+# inside *this* run folder (none yet at start; probe may leave one).
+rm -f "$RUN_HOST_DIR"/testbed-cpus-*.yml
+
+# Always build the testbed image first (layer cache keeps this cheap when current).
+# Stops Ryan hitting "unrecognized arguments: --sink" on a pre-#337 image.
+echo "=== Building testbed image (uses cache when up to date) ===" | tee -a "$HOST_RUN_LOG"
+BUILD_RC=0
+set +e
+"${BASE_COMPOSE[@]}" build "$TESTBED_SERVICE" 2>&1 | tee -a "$HOST_RUN_LOG"
+BUILD_RC=${PIPESTATUS[0]}
+set -e
+if [[ $BUILD_RC -ne 0 ]]; then
+  echo "error: docker compose build failed for service '$TESTBED_SERVICE'." >&2
+  echo "Try: docker compose -f docker-compose.yml -f docker-compose.testbed.yml --profile testbed build testbed" >&2
+  exit "$BUILD_RC"
+fi
+echo | tee -a "$HOST_RUN_LOG"
+
+# Decide whether this Compose accepts cpus / cpuset via a throwaway config.
+CPUSET_MODE="--with-cpuset"
+OVERRIDE_PROBE="$RUN_HOST_DIR/testbed-cpus-probe.yml"
+testbed_write_cpu_override 1 "$OVERRIDE_PROBE" --with-cpuset
+PROBE_OUT=""
+PROBE_RC=0
+set +e
+PROBE_OUT="$("${BASE_COMPOSE[@]}" -f "$OVERRIDE_PROBE" config 2>&1)"
+PROBE_RC=$?
+set -e
+if [[ $PROBE_RC -ne 0 ]]; then
+  if testbed_cpu_limit_unsupported_message "$PROBE_OUT"; then
+    # Retry without cpuset (some Desktop builds accept cpus only).
+    testbed_write_cpu_override 1 "$OVERRIDE_PROBE" --without-cpuset
+    set +e
+    PROBE_OUT="$("${BASE_COMPOSE[@]}" -f "$OVERRIDE_PROBE" config 2>&1)"
+    PROBE_RC=$?
+    set -e
+    if [[ $PROBE_RC -eq 0 ]]; then
+      CPUSET_MODE="--without-cpuset"
+      echo "Note: compose accepts service cpus: but not cpuset:; using cpus only."
+    else
+      if testbed_cpu_limit_unsupported_message "$PROBE_OUT"; then
+        testbed_print_cpu_limit_help
+        echo "compose said:" >&2
+        echo "$PROBE_OUT" >&2
+        rm -f "$OVERRIDE_PROBE"
+        exit 1
+      fi
+      echo "error: docker compose config failed while probing CPU limits." >&2
+      echo "$PROBE_OUT" >&2
+      rm -f "$OVERRIDE_PROBE"
+      exit 1
+    fi
+  else
+    echo "error: docker compose config failed while probing CPU limits." >&2
+    echo "$PROBE_OUT" >&2
+    rm -f "$OVERRIDE_PROBE"
+    exit 1
+  fi
+fi
+rm -f "$OVERRIDE_PROBE"
+
+# es-local: bring up internal ES and wait for health before timed passes.
+if [[ "$SINK" == "es-local" ]]; then
+  echo "=== Starting internal Elasticsearch (testbed-es) ==="
+  "${BASE_COMPOSE[@]}" up -d testbed-es
+  echo "Waiting for testbed-es health..."
+  for _ in $(seq 1 60); do
+    if "${BASE_COMPOSE[@]}" ps testbed-es 2>/dev/null | grep -qi healthy; then
+      break
+    fi
+    sleep 2
+  done
+  if ! "${BASE_COMPOSE[@]}" ps testbed-es 2>/dev/null | grep -qi healthy; then
+    echo "error: testbed-es did not become healthy in time" >&2
+    "${BASE_COMPOSE[@]}" ps >&2 || true
+    "${BASE_COMPOSE[@]}" logs --tail=80 testbed-es >&2 || true
+    exit 1
+  fi
+  echo
+fi
+
+run_compose_pass() {
+  local cores="$1"
+  shift
+  local override="$RUN_HOST_DIR/testbed-cpus-${cores}.yml"
+  local log="$RUN_HOST_DIR/testbed-pass-${cores}.log"
+  testbed_write_cpu_override "$cores" "$override" "$CPUSET_MODE"
+
+  # TESTBED_DOCKER_CPUS is interpolated into docker-compose.testbed.yml (cpus:)
+  # and the override file sets cpus + deploy.resources.limits.cpus for Compose v5.
+  export TESTBED_DOCKER_CPUS="${cores}.0"
+
+  local -a full=(
+    "${BASE_COMPOSE[@]}"
+    -f "$override"
+    run --rm --no-deps
+    -e "PYTHONUNBUFFERED=1"
+    -e "FE_PARSER_THREADS=$cores"
+    -e "RAYON_NUM_THREADS=$cores"
+    -e "TESTBED_MACHINE_CORES=$TESTBED_MACHINE_CORES"
+    -e "TESTBED_PASS_CORES=$cores"
+    -e "TESTBED_CORES=$cores"
+    -e "TESTBED_DOCKER_CPUS=${TESTBED_DOCKER_CPUS}"
+    -e "TESTBED_SINK=${SINK}"
+    -e "TESTBED_STAGE_TIMING=${TESTBED_STAGE_TIMING:-1}"
+    -e "TESTBED_CORPUS_FP=${TESTBED_CORPUS_FP}"
+    -e "TESTBED_RUN_LOG=${CONTAINER_RUN_LOG}"
+    -e "TESTBED_RUN_DIR=${TESTBED_RUN_DIR}"
+    -e "TESTBED_RUN_STAMP=${TESTBED_RUN_STAMP}"
+    -e "TESTBED_RUN_TZ=${TESTBED_RUN_TZ}"
+    -e "GIT_SHA=${GIT_SHA:-}"
+    "$TESTBED_SERVICE"
+    "$@"
+  )
+
+  # Live stdout (PYTHONUNBUFFERED). Pass log is for CPU-limit diagnosis only.
+  # Progress lines are also appended by Python into TESTBED_RUN_LOG (same file).
+  local rc=0
+  set +e
+  "${full[@]}" 2>&1 | tee "$log"
+  rc=${PIPESTATUS[0]}
+  set -e
+  if [[ $rc -ne 0 ]]; then
+    local out
+    out="$(cat "$log" 2>/dev/null || true)"
+    if testbed_cpu_limit_unsupported_message "$out" || echo "$out" | grep -q 'unknown flag: --cpus'; then
+      testbed_print_cpu_limit_help
+      exit 1
+    fi
+    # Stale image: CLI doesn't know --sink yet → rebuild once and retry.
+    if echo "$out" | grep -q 'unrecognized arguments:.*--sink'; then
+      echo "Note: testbed image looks stale (no --sink). Rebuilding and retrying once..." | tee -a "$HOST_RUN_LOG"
+      "${BASE_COMPOSE[@]}" build --no-cache "$TESTBED_SERVICE" 2>&1 | tee -a "$HOST_RUN_LOG"
+      set +e
+      "${full[@]}" 2>&1 | tee "$log"
+      rc=${PIPESTATUS[0]}
+      set -e
+      if [[ $rc -ne 0 ]]; then
+        exit "$rc"
+      fi
+      return 0
+    fi
+    exit "$rc"
+  fi
+}
+
+if [[ "$FINALIZE_ONLY" -eq 0 ]]; then
+  for CORES in "${CORE_PLAN[@]}"; do
+    echo "=== Pass: ${CORES} CPU(s) ==="
+    PASS_ARGS=(
+      python manage.py testbed
+      --corpus /corpus
+      --results-dir /results
+      --run-dir "$TESTBED_RUN_DIR"
+      --cores "$CORES"
+      --repeats "$REPEATS"
+      --sink "$SINK"
+      --accumulate
+    )
+    if [[ ${#PASSTHRU[@]} -gt 0 ]]; then
+      PASS_ARGS+=("${PASSTHRU[@]}")
+    fi
+    run_compose_pass "$CORES" "${PASS_ARGS[@]}"
+    echo
+  done
+else
+  echo "=== Finalize-only (skip timed passes) ==="
+fi
+
+echo "=== Finalize scorecard ==="
+# No CPU cap needed for merge/scorecard; 0.000 = unlimited per Compose Spec.
+export TESTBED_DOCKER_CPUS="0.000"
+FINAL_RC=0
+set +e
+# Dry finalize needs --no-deps. es-local must keep testbed-es on the network
+# (no --no-deps). Branch explicitly instead of expanding an empty deps array
+# under `set -u` (that unbound-variable crash skipped es-local finalize on the
+# owner Mac).
+FINAL_ARGS=(
+  python manage.py testbed
+  --corpus /corpus
+  --results-dir /results
+  --run-dir "$TESTBED_RUN_DIR"
+  --sink "$SINK"
+  --finalize-only
+)
+if [[ "$SAVE_BASELINE" -eq 1 ]]; then
+  FINAL_ARGS+=(--save-baseline)
+fi
+if [[ "$COMPARE_PREVIOUS" -eq 1 ]]; then
+  FINAL_ARGS+=(--compare-previous)
+fi
+FINAL_ENV=(
+  -e "PYTHONUNBUFFERED=1"
+  -e "TESTBED_MACHINE_CORES=$TESTBED_MACHINE_CORES"
+  -e "TESTBED_DOCKER_CPUS=${TESTBED_DOCKER_CPUS}"
+  -e "TESTBED_SINK=${SINK}"
+  -e "TESTBED_STAGE_TIMING=${TESTBED_STAGE_TIMING:-1}"
+  -e "TESTBED_CORPUS_FP=${TESTBED_CORPUS_FP}"
+  -e "TESTBED_RUN_LOG=${CONTAINER_RUN_LOG}"
+  -e "TESTBED_RUN_DIR=${TESTBED_RUN_DIR}"
+  -e "TESTBED_RUN_STAMP=${TESTBED_RUN_STAMP}"
+  -e "TESTBED_RUN_TZ=${TESTBED_RUN_TZ}"
+  -e "GIT_SHA=${GIT_SHA:-}"
+)
+if [[ "$SINK" == "es-local" ]]; then
+  "${BASE_COMPOSE[@]}" run --rm \
+    "${FINAL_ENV[@]}" \
+    "$TESTBED_SERVICE" \
+    "${FINAL_ARGS[@]}"
+else
+  "${BASE_COMPOSE[@]}" run --rm --no-deps \
+    "${FINAL_ENV[@]}" \
+    "$TESTBED_SERVICE" \
+    "${FINAL_ARGS[@]}"
+fi
+FINAL_RC=$?
+set -e
+# Exit 3 = some files FAILED/PARTIAL regressions, but results JSON was written.
+# Keep going so callers can still read testbed-results.json; propagate the code.
+KEEP_RC="$FINAL_RC"
+if [[ $FINAL_RC -ne 0 && $FINAL_RC -ne 3 ]]; then
+  echo "error: testbed finalize exited $FINAL_RC (sink=$SINK run=$RUN_HOST_DIR)" >&2
+  if [[ "$SINK" == "es-local" ]]; then
+    echo "error: es-local finalize failed; dumping testbed-es status" >&2
+    "${BASE_COMPOSE[@]}" ps testbed-es >&2 || true
+    "${BASE_COMPOSE[@]}" logs --tail=80 testbed-es >&2 || true
+  fi
+  ls -la "$RUN_HOST_DIR"/testbed-pass-*.json "$RUN_HOST_DIR"/testbed-results.json 2>&1 || true
+  exit "$FINAL_RC"
+fi
+
+# Drop generated CPU overrides inside this run folder only (#476).
+# Keep pass JSON, pass logs, run log, results JSON, and scorecard.
+rm -f "$RUN_HOST_DIR"/testbed-cpus-*.yml
+
+# Path printing + es-local stop happen in the EXIT trap.
+exit "$KEEP_RC"

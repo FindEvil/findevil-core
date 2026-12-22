@@ -1,0 +1,169 @@
+artifact_type: srum
+title: System Resource Usage Monitor (SRUM)
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Every provider-table row maps to Process Activity Other (1007 / 99). App path
+  → process.name / process.file.path; user SID → actor.user.uid; SRUM counters
+  and IDs under unmapped.srum.*. See ADR 0014. Row time is the hourly aggregate
+  write time, not an exact app start.
+classes:
+  - class_uid: 1007
+    name: Process Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/process_activity
+    description: Hourly SRUM aggregate rows (network + app resource)
+activity_mappings:
+  - source: SRUM provider-table row (hourly aggregate)
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [1007]
+objects:
+  - name: process
+    fields:
+      - path: name
+        type: string
+        description: Basename or package/service string from SruDbIdMapTable
+        required: false
+      - path: file.path
+        type: string
+        description: Full resolved app path when path-like
+        required: false
+  - name: actor
+    fields:
+      - path: user.uid
+        type: string
+        description: Resolved user SID (S-1-…)
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Collection host name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+unmapped:
+  - path: srum.srum_table
+    type: string
+    description: network_usage, app_resource_usage, or network_connectivity
+    required: true
+  - path: srum.timestamp
+    type: string
+    description: Row TimeStamp UTC ISO-8601
+    required: false
+  - path: srum.app_id
+    type: integer
+    description: Raw AppId from the provider table
+    required: false
+  - path: srum.app_name
+    type: string
+    description: Resolved app path or package name
+    required: false
+  - path: srum.user_id
+    type: integer
+    description: Raw UserId from the provider table
+    required: false
+  - path: srum.user_sid
+    type: string
+    description: Resolved user SID
+    required: false
+  - path: srum.interface_luid
+    type: integer
+    description: Network interface LUID
+    required: false
+  - path: srum.l2_profile_id
+    type: integer
+    description: L2 profile ID (Wi-Fi name resolution is out of scope)
+    required: false
+  - path: srum.bytes_sent
+    type: integer
+    description: Bytes sent (network_usage)
+    required: false
+  - path: srum.bytes_received
+    type: integer
+    description: Bytes received (network_usage)
+    required: false
+  - path: srum.connected_time
+    type: integer
+    description: Connected duration seconds (network_connectivity)
+    required: false
+  - path: srum.connect_start_time
+    type: string
+    description: Connect start UTC ISO-8601 (network_connectivity)
+    required: false
+  - path: srum.foreground_cycle_time
+    type: integer
+    description: Foreground cycle time (app_resource_usage)
+    required: false
+  - path: srum.background_cycle_time
+    type: integer
+    description: Background cycle time (app_resource_usage)
+    required: false
+  - path: srum.face_time
+    type: integer
+    description: Face time when present (app_resource_usage)
+    required: false
+  - path: srum.foreground_bytes_read
+    type: integer
+    description: Foreground bytes read
+    required: false
+  - path: srum.foreground_bytes_written
+    type: integer
+    description: Foreground bytes written
+    required: false
+  - path: srum.foreground_num_read_operations
+    type: integer
+    description: Foreground read operations
+    required: false
+  - path: srum.foreground_num_write_operations
+    type: integer
+    description: Foreground write operations
+    required: false
+  - path: srum.background_bytes_read
+    type: integer
+    description: Background bytes read
+    required: false
+  - path: srum.background_bytes_written
+    type: integer
+    description: Background bytes written
+    required: false
+  - path: srum.background_num_read_operations
+    type: integer
+    description: Background read operations
+    required: false
+  - path: srum.background_num_write_operations
+    type: integer
+    description: Background write operations
+    required: false
+  - path: srum.db_state
+    type: string
+    description: ESE header state clean or dirty
+    required: true
+  - path: srum.source_path
+    type: string
+    description: Evidence path of SRUDB.dat
+    required: true
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal srum
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_srum_network_usage_ocsf.json
+  - samples/sample_srum_app_resource_ocsf.json
+  - samples/sample_srum_network_connectivity_ocsf.json

@@ -1,0 +1,257 @@
+name: Memory spike
+
+# #516 / #517 — MemProcFS image + Celery memory worker on amd64/arm64; public sample smoke.
+# Intentionally separate from sdd-validation.yml (shared gate; other PRs touch it).
+
+on:
+  pull_request:
+    paths:
+      - "docs/memory/**"
+      - "docs/adr/0016-memory-image-analysis-memprocfs.md"
+      - "scripts/memory/**"
+      - "backend/memory/**"
+      - "backend/processor/memory/**"
+      - "backend/processor/memory_engine/**"
+      - "backend/processor/memory_routing.py"
+      - "backend/processor/scanner_discovery.py"
+      - "backend/processor/parsers/memory/**"
+      - "backend/processor/test_memory_*.py"
+      - "backend/processor/test_memory_engine_allowlist.py"
+      - "backend/processor/test_memory_package_fixture.py"
+      - "THIRD_PARTY_NOTICES.md"
+      - "docs/parse-pipeline.md"
+      - "docs/parser-routing.md"
+      - ".github/workflows/memory-spike.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/memory/**"
+      - "docs/adr/0016-memory-image-analysis-memprocfs.md"
+      - "scripts/memory/**"
+      - "backend/memory/**"
+      - "backend/processor/memory/**"
+      - "backend/processor/memory_engine/**"
+      - "backend/processor/memory_routing.py"
+      - "backend/processor/scanner_discovery.py"
+      - "backend/processor/parsers/memory/**"
+      - "backend/processor/test_memory_*.py"
+      - "backend/processor/test_memory_engine_allowlist.py"
+      - "backend/processor/test_memory_package_fixture.py"
+      - "THIRD_PARTY_NOTICES.md"
+      - "docs/parse-pipeline.md"
+      - "docs/parser-routing.md"
+      - ".github/workflows/memory-spike.yml"
+
+concurrency:
+  group: memory-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  memprocfs-smoke:
+    name: MemProcFS smoke (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            platform_slug: linux-amd64
+          - platform: linux/arm64
+            platform_slug: linux-arm64
+    env:
+      MEMORY_CACHE: ${{ github.workspace }}/.cache/memory
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache public memory sample
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MEMORY_CACHE }}
+          key: memory-sample-${{ hashFiles('docs/memory/samples/manifest.json') }}
+
+      - name: Fetch public sample
+        run: |
+          set -euo pipefail
+          python scripts/memory/fetch_sample.py --cache-dir "${MEMORY_CACHE}"
+          test -f "${MEMORY_CACHE}/volatility-win-xp-laptop-2005-06-25/win-xp-laptop-2005-06-25.img"
+
+      - name: Build Celery memory worker image for ${{ matrix.platform }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/memory/Dockerfile.worker
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: true
+          tags: fe-memory-worker:spike
+          cache-from: type=gha,scope=fe-memory-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=fe-memory-${{ matrix.platform }}
+
+      - name: Prove closed-source driver absent + engine import
+        run: |
+          set -euo pipefail
+          docker run --rm --platform ${{ matrix.platform }} \
+            -e SKIP_DB_MIGRATE=1 \
+            fe-memory-worker:spike \
+            python -c "import os, memprocfs; assert not os.path.exists('/opt/memprocfs/leechcore_driver.so'); assert not os.path.exists('/app/enterprise'); print('memprocfs import ok')"
+
+      - name: Smoke list processes from public sample
+        id: memprocfs_smoke
+        run: |
+          set -euo pipefail
+          SAMPLE="${MEMORY_CACHE}/volatility-win-xp-laptop-2005-06-25/win-xp-laptop-2005-06-25.img"
+          SHA256=$(python -c "import json; print(json.load(open('docs/memory/samples/manifest.json'))['samples'][0]['sha256_raw'])")
+          URL=$(python -c "import json; print(json.load(open('docs/memory/samples/manifest.json'))['samples'][0]['url'])")
+          LOG="${GITHUB_WORKSPACE}/memory-memprocfs-smoke-${{ matrix.platform_slug }}.log"
+          {
+            echo "platform: ${{ matrix.platform }}"
+            echo "public_sample_url: ${URL}"
+            echo "public_sample_sha256_raw: ${SHA256}"
+            echo "sample_path: ${SAMPLE}"
+            echo ""
+          } | tee "${LOG}"
+          docker run --rm --platform ${{ matrix.platform }} \
+            -e SKIP_DB_MIGRATE=1 \
+            -v "${SAMPLE}:/samples/win-xp-laptop-2005-06-25.img:ro" \
+            fe-memory-worker:spike \
+            python /opt/fe-memory/smoke_memprocfs.py \
+              --device /samples/win-xp-laptop-2005-06-25.img \
+              --engine-home /opt/memprocfs 2>&1 | tee -a "${LOG}"
+
+      - name: Prove Celery memory worker starts (${{ matrix.platform }})
+        run: |
+          set -euo pipefail
+          chmod +x scripts/memory/prove_celery_memory_worker.sh
+          ./scripts/memory/prove_celery_memory_worker.sh \
+            "${{ matrix.platform }}" \
+            fe-memory-worker:spike \
+            "${GITHUB_WORKSPACE}/memory-worker-integration-${{ matrix.platform_slug }}.log"
+
+      - name: Upload integration logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-integration-${{ matrix.platform_slug }}
+          path: |
+            memory-memprocfs-smoke-${{ matrix.platform_slug }}.log
+            memory-worker-integration-${{ matrix.platform_slug }}.log
+
+  memory-package-integration:
+    name: 4 GiB Collection package + COMPLETED (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            platform_slug: linux-amd64
+    services:
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.15.2
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          xpack.security.http.ssl.enabled: "false"
+          cluster.routing.allocation.disk.threshold_enabled: "false"
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -s http://127.0.0.1:9200 >/dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      MEMORY_CACHE: ${{ github.workspace }}/.cache/memory
+      ELASTICSEARCH_HOSTS: http://127.0.0.1:9200
+      REDIS_HOST: 127.0.0.1
+      DJANGO_USE_SQLITE_TESTS: "1"
+      CELERY_TASK_ALWAYS_EAGER: "1"
+      MEMPROCFS_FORENSIC_WAIT_SECONDS: "120"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache public memory sample
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MEMORY_CACHE }}
+          key: memory-sample-${{ hashFiles('docs/memory/samples/manifest.json') }}
+
+      - name: Fetch public sample
+        run: python scripts/memory/fetch_sample.py --cache-dir "${MEMORY_CACHE}"
+
+      - name: Build memory worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/memory/Dockerfile.worker
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: true
+          tags: fe-memory-worker:spike
+          cache-from: type=gha,scope=fe-memory-package-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=fe-memory-package-${{ matrix.platform }}
+
+      - name: Free disk for 4 GiB package test
+        run: |
+          set -euo pipefail
+          rm -rf "${GITHUB_WORKSPACE}/.cache/memory-integration-521"
+          docker builder prune -af || true
+          df -h "${GITHUB_WORKSPACE}"
+
+      - name: Integration — 4 GiB package offline (no symbol egress)
+        run: |
+          set -euo pipefail
+          LOG="${GITHUB_WORKSPACE}/memory-package-integration-521-${{ matrix.platform_slug }}.log"
+          docker run --rm --platform ${{ matrix.platform }} \
+            --network host \
+            -e SKIP_DB_MIGRATE=1 \
+            -e DJANGO_USE_SQLITE_TESTS=1 \
+            -e CELERY_TASK_ALWAYS_EAGER=1 \
+            -e ELASTICSEARCH_HOSTS=http://127.0.0.1:9200 \
+            -e REDIS_HOST=127.0.0.1 \
+            -e MEMPROCFS_ONLINE_SYMBOLS=0 \
+            -e MEMPROCFS_FORENSIC_WAIT_SECONDS=120 \
+            -e MEMORY_INTEGRATION_SCRATCH=/work/.cache/memory-integration-521 \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            fe-memory-worker:spike \
+            python /work/scripts/memory/integration_package_521.py --log "/work/$(basename "${LOG}")" --modes offline
+          test -f "${LOG}"
+
+      - name: Upload package integration log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-package-integration-${{ matrix.platform_slug }}
+          path: memory-package-integration-521-*.log

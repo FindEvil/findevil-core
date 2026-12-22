@@ -1,0 +1,867 @@
+openapi: 3.0.3
+info:
+  title: FileVault API
+  version: 1.1.0
+  description: |
+    Organization-scoped FileVault: opt-in malware-safe storage for recovered forensic file
+    content (MFT resident streams and PowerShell 4104 script recovery in v1; EDR ad-hoc in phase 2).
+
+    Architecture spec: [spec-architecture-filevault.md](spec-architecture-filevault.md)
+
+    **Authentication:** JWT or session (`IsAuthenticated`). All endpoints enforce organization
+    tenant isolation per spec-infrastructure-pilot-tenant-isolation.md.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: FileVault
+    description: Organization FileVault settings, scan, list, download, and 4104 recovery (v1)
+  - name: FileVaultDeprecated
+    description: System-scoped wrappers; deprecated — use org routes
+  - name: FileVaultPhase2
+    description: Placeholder endpoints for future implementation (EDR acquire)
+
+paths:
+  /organizations/{org_id}/filevault/:
+    get:
+      tags: [FileVault]
+      summary: Get FileVault settings and scan status
+      operationId: getOrganizationFileVault
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: FileVault settings for the organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultSettings"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [FileVault]
+      summary: Enable or disable FileVault for the organization
+      operationId: patchOrganizationFileVault
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileVaultSettingsPatch"
+      responses:
+        "200":
+          description: Updated settings; scan queued when enabling
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultSettings"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/filevault/scan/:
+    post:
+      tags: [FileVault]
+      summary: Trigger MFT resident scan for the organization
+      description: |
+        Idempotent. Discovers `$MFT` artifacts across all systems in the org and enqueues
+        `filevault_extract_mft_resident_task` per MFT. Requires `filevault_enabled=true`.
+      operationId: postOrganizationFileVaultScan
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "202":
+          description: Scan accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultScanResponse"
+        "400":
+          description: FileVault is disabled for this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Scan already in progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /organizations/{org_id}/filevault/files/:
+    get:
+      tags: [FileVault]
+      summary: List FileVault files for the organization
+      operationId: listOrganizationFileVaultFiles
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: system_id
+          in: query
+          description: Filter to a single host/system (deep-link from system page)
+          schema:
+            type: integer
+        - name: source
+          in: query
+          description: Filter by artifact source
+          schema:
+            $ref: "#/components/schemas/FileVaultSource"
+        - name: q
+          in: query
+          description: >
+            Search filename, original_path, MD5/SHA256, or host name
+            (case-insensitive substring)
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Paginated file list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultFileList"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/filevault/files/{file_id}/:
+    get:
+      tags: [FileVault]
+      summary: Get FileVault file detail
+      description: |
+        Returns list fields plus `metadata`, `cloud_object_key`, and `storage_provider` for the
+        detail panel. Does not return file bytes; use preview or download endpoints.
+      operationId: getOrganizationFileVaultFileDetail
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/FileId"
+      responses:
+        "200":
+          description: File metadata for detail view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultFileDetail"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/filevault/files/{file_id}/preview/:
+    get:
+      tags: [FileVault]
+      summary: Preview capped hex/text content
+      description: |
+        Reads up to `limit` bytes from the start of the object (S3 range GET). Files larger than
+        `FILEVAULT_PREVIEW_MAX_FILE_BYTES` (default 256 KiB) return `preview_available: false`.
+        The server does not execute or render vault content beyond this capped read.
+      operationId: previewOrganizationFileVaultFile
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/FileId"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 16384
+            default: 4096
+          description: Max bytes to read for preview (capped by server max limit)
+      responses:
+        "200":
+          description: Preview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultFilePreview"
+        "400":
+          description: Invalid limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          description: Preview failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /organizations/{org_id}/filevault/files/{file_id}/download/:
+    get:
+      tags: [FileVault]
+      summary: Download a FileVault file
+      description: |
+        Returns `application/octet-stream` with `Content-Disposition: attachment` and a safe
+        filename (`.dontrun` or sanitized name). MAY redirect to a short-lived presigned URL
+        for large objects (client MUST follow redirect).
+      operationId: downloadOrganizationFileVaultFile
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/FileId"
+      responses:
+        "200":
+          description: File bytes (streamed)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: 'attachment; filename="payload.txt.dontrun"'
+        "302":
+          description: Redirect to presigned object storage URL
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/filevault/resident-presence/:
+    post:
+      tags: [FileVault]
+      summary: Batch presence of MFT resident FileVault files by reference_number
+      description: |
+        Given host + MFT `reference_number` lookups (entry-sequence, e.g. `121363-21`),
+        returns which have an available `source=mft` FileVault file whose
+        `metadata.reference_number` matches. Used by Search/timeline to show a
+        "Resident data available" badge. Cap 200 lookups per request.
+      operationId: postOrganizationFileVaultResidentPresence
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileVaultResidentPresenceRequest"
+      responses:
+        "200":
+          description: Presence map keyed by `host::reference_number`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultResidentPresenceResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /systems/{system_id}/filevault/files/:
+    get:
+      tags: [FileVaultDeprecated]
+      summary: "[Deprecated] List FileVault files for a system"
+      deprecated: true
+      description: |
+        Thin wrapper around org list API with `system_id` filter. Migrate to
+        `GET /organizations/{org_id}/filevault/files/?system_id={system_id}`.
+      operationId: listSystemFileVaultFilesDeprecated
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+      responses:
+        "200":
+          description: Files for the system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultFileListLegacy"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /systems/{system_id}/filevault/files/{file_id}/download/:
+    get:
+      tags: [FileVaultDeprecated]
+      summary: "[Deprecated] Download a FileVault file by system scope"
+      deprecated: true
+      operationId: downloadSystemFileVaultFileDeprecated
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+        - $ref: "#/components/parameters/FileId"
+      responses:
+        "200":
+          description: File bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /systems/{system_id}/filevault/acquire/:
+    post:
+      tags: [FileVault]
+      summary: Acquire a file from EDR into FileVault
+      description: |
+        Staff-only EDR → FileVault acquire with explicit `confirmed=true`.
+
+        **SentinelOne (`source=sentinelone`):** fetches the threat file via
+        `POST /web/api/v2.1/threats/fetch-file`, polls the threat timeline for
+        `downloadUrl`, extracts the archive (password never logged or returned),
+        and stores the file with `source=sentinelone` and `.dontrun` naming.
+        Bytes count toward `storage_limit_bytes`. Requires File Fetch *or*
+        Fetch Threat File in the org's SentinelOne capability snapshot.
+
+        Quota overruns are reported on the acquire-status poll
+        (`error_code=storage_quota_exceeded`), not as HTTP 413 on POST.
+
+        Other EDR sources (path-based Falcon RTR into FileVault) remain phase 2
+        and return **501**.
+      operationId: postSystemFileVaultAcquire
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileVaultEdrAcquireRequest"
+      responses:
+        "202":
+          description: Acquisition accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVaultEdrAcquireResponse"
+        "400":
+          description: Missing confirmation, FileVault disabled, or invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not staff, or File Fetch unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "501":
+          description: EDR source not implemented
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /systems/{system_id}/filevault/acquire/{task_id}/:
+    get:
+      tags: [FileVault]
+      summary: Poll SentinelOne FileVault acquire status
+      description: |
+        Staff-only. `task_id` must be bound to this system at POST time.
+        SUCCESS payloads may include `error_code=storage_quota_exceeded` when
+        the Celery task finished but quota blocked storage.
+      operationId: getSystemFileVaultAcquireStatus
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Celery state and result payload
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Task not bound to this system
+
+  /systems/{system_id}/filevault/recover-4104/:
+    post:
+      tags: [FileVault]
+      summary: Recover PowerShell scripts from 4104 EVTX
+      description: |
+        **REQ-FV-021** — Reassembles script blocks from indexed PowerShell operational 4104
+        events into FileVault files with `source=4104`. Requires `filevault_enabled=true`.
+        Optional body filters (`script_id`, time range) MAY narrow recovery; empty body
+        recovers all ScriptBlockIds for the system.
+      operationId: postSystemFileVaultRecover4104
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileVault4104RecoverRequest"
+      responses:
+        "202":
+          description: Recovery task accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileVault4104RecoverResponse"
+        "400":
+          description: FileVault disabled or invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Organization primary key
+    SystemId:
+      name: system_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    FileId:
+      name: file_id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  responses:
+    Forbidden:
+      description: Caller cannot access this organization or resource
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Organization, system, or file not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    FileVaultSource:
+      type: string
+      enum: [mft, edr, sentinelone, "4104", registry]
+      description: |
+        Artifact origin. v1 implements `mft`, `4104`, and `sentinelone` (threat file
+        fetch). Generic `edr` and `registry` remain phase 2.
+
+    FileVaultFileStatus:
+      type: string
+      enum: [available, processing, failed, quota_rejected]
+
+    FileVaultScanJobStatus:
+      type: string
+      enum: [idle, scanning, completed, partial, failed]
+
+    FileVaultSettings:
+      type: object
+      required:
+        - filevault_enabled
+        - scan_status
+      properties:
+        filevault_enabled:
+          type: boolean
+          default: false
+          description: Opt-in flag; default false per DEC-FV-002
+        filevault_last_scan_at:
+          type: string
+          format: date-time
+          nullable: true
+        scan_status:
+          $ref: "#/components/schemas/FileVaultScanJobStatus"
+        scan_progress:
+          type: object
+          nullable: true
+          description: Present while scan_status is scanning
+          properties:
+            mfts_discovered:
+              type: integer
+            mfts_processed:
+              type: integer
+            files_extracted:
+              type: integer
+            files_uploaded:
+              type: integer
+            errors:
+              type: array
+              items:
+                type: string
+        storage_used_bytes:
+          type: integer
+          format: int64
+          description: Org quota usage (includes FileVault bytes per DEC-FV-003)
+        storage_limit_bytes:
+          type: integer
+          format: int64
+
+    FileVaultSettingsPatch:
+      type: object
+      properties:
+        filevault_enabled:
+          type: boolean
+          description: Set true to enable and queue initial MFT scan
+
+    FileVaultScanResponse:
+      type: object
+      required:
+        - message
+        - celery_task_id
+        - scan_status
+      properties:
+        message:
+          type: string
+          example: FileVault MFT scan queued
+        celery_task_id:
+          type: string
+        scan_status:
+          $ref: "#/components/schemas/FileVaultScanJobStatus"
+
+    FileVaultFile:
+      type: object
+      required:
+        - id
+        - filename
+        - size
+        - source
+        - host_name
+        - system_id
+        - collected_at
+        - status
+      properties:
+        id:
+          type: integer
+        filename:
+          type: string
+          description: Display basename; required minimum identifier
+        original_path:
+          type: string
+          nullable: true
+          description: Full path on source host when derivable from MFT/EDR metadata
+          example: "C:\\Users\\admin\\AppData\\Local\\Temp\\payload.txt"
+        size:
+          type: integer
+          format: int64
+          description: Size in bytes
+        source:
+          $ref: "#/components/schemas/FileVaultSource"
+        host_name:
+          type: string
+          description: System display name (hostname or system name)
+        system_name:
+          type: string
+          description: >
+            Elasticsearch `system_name` for Search hostname filters
+            (typically System.folder_path). Prefer this over host_name for deep-links.
+        system_id:
+          type: integer
+        hash_md5:
+          type: string
+          nullable: true
+          pattern: "^[a-f0-9]{32}$"
+        hash_sha256:
+          type: string
+          nullable: true
+          pattern: "^[a-f0-9]{64}$"
+          description: Preferred deduplication key per REQ-FV-014
+        collected_at:
+          type: string
+          format: date-time
+          description: When the file was extracted or acquired into FileVault
+        status:
+          $ref: "#/components/schemas/FileVaultFileStatus"
+
+    FileVaultResidentPresenceLookup:
+      type: object
+      required: [reference_number]
+      properties:
+        host:
+          type: string
+          description: ES `system_name` / hostname used to scope the MFT reference
+        system_name:
+          type: string
+          description: Alias for `host`
+        reference_number:
+          type: string
+          description: MFT entry-sequence, e.g. `121363-21`
+          example: "121363-21"
+
+    FileVaultResidentPresenceRequest:
+      type: object
+      required: [lookups]
+      properties:
+        lookups:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/FileVaultResidentPresenceLookup"
+
+    FileVaultResidentPresenceHit:
+      type: object
+      required: [available, file_id, system_id]
+      properties:
+        available:
+          type: boolean
+        file_id:
+          type: integer
+        system_id:
+          type: integer
+        filename:
+          type: string
+        status:
+          $ref: "#/components/schemas/FileVaultFileStatus"
+
+    FileVaultResidentPresenceResponse:
+      type: object
+      required: [presence]
+      properties:
+        presence:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/FileVaultResidentPresenceHit"
+          description: Keys are `host::reference_number` (host lowercased)
+
+    FileVaultFileDetail:
+      allOf:
+        - $ref: "#/components/schemas/FileVaultFile"
+        - type: object
+          properties:
+            metadata:
+              type: object
+              additionalProperties: true
+              description: |
+                Parser-specific fields.
+                For `source=mft`: `reference_number` (entry-sequence, e.g. `121363-21`),
+                `approx_host_path` (real Windows path), `original_basename`, `stream_name`,
+                `stream_number`, `scratch_name` (extract-relative path), `index=mft`.
+                For `source=4104`: `script_block_id`, `reassembly_status`,
+                `reassembled_doc_id`, `index`, `source_fragment_ids`,
+                `event_time` / `original_time`, optional `path`.
+            cloud_object_key:
+              type: string
+              nullable: true
+            storage_provider:
+              type: string
+              enum: [platform, customer]
+              nullable: true
+
+    FileVaultFilePreview:
+      type: object
+      required: [size, preview_available]
+      properties:
+        size:
+          type: integer
+          format: int64
+        preview_available:
+          type: boolean
+        reason:
+          type: string
+          enum: [file_exceeds_preview_max_bytes, file_not_available]
+          description: Present when preview_available is false
+        max_preview_file_bytes:
+          type: integer
+          description: Server cap on file size eligible for preview
+        preview_bytes:
+          type: integer
+          description: Bytes actually read when preview_available is true
+        preview_limit:
+          type: integer
+        truncated:
+          type: boolean
+          description: True when object size exceeds preview_bytes
+        hex:
+          type: string
+          description: Raw hex of preview_bytes (no spaces)
+        hex_lines:
+          type: array
+          items:
+            type: string
+          description: Formatted hex dump lines for UI display
+        text_preview:
+          type: string
+          nullable: true
+          description: UTF-8 or latin-1 decode when content is mostly printable
+        is_mostly_text:
+          type: boolean
+
+    Pagination:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+          description: URL for next page or null
+        previous:
+          type: string
+          nullable: true
+
+    FileVaultFileList:
+      type: object
+      required: [files, pagination]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileVaultFile"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+
+    FileVaultFileListLegacy:
+      type: object
+      required: [files]
+      description: Deprecated response shape without pagination wrapper
+      properties:
+        files:
+          type: array
+          items:
+            type: object
+            required: [id, filename, size, source]
+            properties:
+              id:
+                type: integer
+              filename:
+                type: string
+              size:
+                type: integer
+              source:
+                type: string
+              md5:
+                type: string
+                nullable: true
+
+    FileVaultEdrAcquireRequest:
+      type: object
+      required: [source, confirmed]
+      properties:
+        source:
+          type: string
+          enum: [sentinelone, edr]
+          description: |
+            `sentinelone` — threat file fetch (implemented).
+            `edr` — path-based EDR acquire (phase 2 / 501).
+        confirmed:
+          type: boolean
+          description: Must be true after staff confirmation dialog
+        threat_id:
+          type: string
+          description: Required when source=sentinelone (SentinelOne threat id)
+          example: "9001003001"
+        remote_path:
+          type: string
+          description: Absolute host path (phase 2 path-based acquire)
+          example: "C:\\Users\\admin\\Downloads\\suspicious.bat"
+        label:
+          type: string
+          description: Optional analyst label for audit log
+
+    FileVaultEdrAcquireResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        celery_task_id:
+          type: string
+        source:
+          type: string
+        threat_id:
+          type: string
+        system_id:
+          type: integer
+        acquisition_job_id:
+          type: integer
+          description: Reserved for path-based EDR acquire jobs
+        filevault_file_id:
+          type: integer
+          nullable: true
+          description: Populated when acquisition completes synchronously (unlikely)
+
+    FileVault4104RecoverRequest:
+      type: object
+      properties:
+        evtx_path:
+          type: string
+          description: Reserved; ignored in v1 (recovery queries ES by system)
+        time_range_start:
+          type: string
+          format: date-time
+        time_range_end:
+          type: string
+          format: date-time
+        script_id:
+          type: string
+          description: Optional PowerShell ScriptBlockId filter
+
+    FileVault4104RecoverResponse:
+      type: object
+      required: [message, celery_task_id]
+      properties:
+        message:
+          type: string
+        celery_task_id:
+          type: string
+        files_recovered:
+          type: integer
+          nullable: true
+          description: Populated on completion callback; null when accepted

@@ -1,0 +1,7 @@
+name: Prefetch
+description: Windows Prefetch files containing program execution history
+scan_type: REGEX
+pattern: (?i)\.pf$
+file_type: PREFETCH
+parser: prefetch2es
+parser_params: '{input_file} {output_file}'

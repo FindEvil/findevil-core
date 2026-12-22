@@ -1,0 +1,13 @@
+{
+  "description": "Pinned public-sample parser counts for arm64 smoke (#662). Same values on amd64 and arm64.",
+  "evtx": {
+    "sample_id": "plaso-evtx-system",
+    "corpus_relpath": "corpus/System.evtx",
+    "json_lines": 5009
+  },
+  "mft": {
+    "sample_id": "plaso-mft",
+    "corpus_relpath": "corpus/MFT",
+    "records": 13068
+  }
+}

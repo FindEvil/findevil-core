@@ -1,0 +1,11 @@
+{
+  "class_uid": 1001,
+  "activity_id": 3,
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "usnjrnl",
+  "file": {
+    "name": "report.docx.crypted",
+    "path": "/Users/public/report.docx.crypted"
+  }
+}

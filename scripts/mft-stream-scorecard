@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Host-side mft vs mft-csv scorecard (#339 AC5 / T5).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:$PYTHONPATH}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-file_processor.settings}"
+exec python -m processor.testbed.mft_stream_scorecard "$@"

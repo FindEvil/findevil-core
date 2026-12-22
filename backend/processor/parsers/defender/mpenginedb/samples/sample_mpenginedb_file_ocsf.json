@@ -1,0 +1,69 @@
+{
+  "class_uid": 1001,
+  "category_uid": 1,
+  "activity_id": 99,
+  "type_uid": 100199,
+  "severity_id": 1,
+  "time": 1655526400000,
+  "message": "Defender file hash observation",
+  "actor": {
+    "app_name": "unknown"
+  },
+  "file": {
+    "name": "unresolved",
+    "type_id": 1,
+    "hashes": [
+      {
+        "algorithm_id": 1,
+        "algorithm": "MD5",
+        "value": "00112233445566778899aabbccddeeff"
+      },
+      {
+        "algorithm_id": 2,
+        "algorithm": "SHA-1",
+        "value": "00112233445566778899aabbccddeeff00112233"
+      },
+      {
+        "algorithm_id": 3,
+        "algorithm": "SHA-256",
+        "value": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      },
+      {
+        "algorithm_id": 5,
+        "algorithm": "CTPH",
+        "value": "3:abc:def"
+      }
+    ]
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil MpEngineDb Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "unmapped": {
+    "record_kind": "file_hashed",
+    "source_table": "FileHashes",
+    "row_id": 1,
+    "provenance": "db",
+    "artifact_path": "ProgramData/Microsoft/Windows Defender/Scans/History/Store/mpenginedb.db",
+    "db_sha16": "0123456789abcdef",
+    "instance_time_raw": 133000000000000000,
+    "volume_serial": "1234-5678",
+    "mft_entry": "1001",
+    "mft_sequence": 0,
+    "usn": "42",
+    "lsh": "00",
+    "crc": 1
+  },
+  "@timestamp": "2022-06-18T04:26:40+00:00",
+  "type": "mpenginedb",
+  "case_name": "Acme",
+  "system_name": "WS-01"
+}

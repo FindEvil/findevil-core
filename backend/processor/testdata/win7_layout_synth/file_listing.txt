@@ -1,0 +1,19 @@
+# Synthetic Windows 7–style triage basename listing (placeholders only).
+# Mirrors collector naming quirks; no real host/user/client names.
+Content/C/$MFT_
+Content/C/$LogFile_
+Content/C/$Extend/$UsnJrnl_$J
+Content/C/Windows/System32/config/SYSTEM
+Content/C/Windows/System32/config/SOFTWARE
+Content/C/Windows/System32/config/SAM
+Content/C/Windows/System32/winevt/Logs/Security.evtx
+Content/C/Users/alice/NTUSER.DAT
+Content/C/Users/alice/ntuser.dat.LOG1
+Content/C/Users/alice/ntuser.dat.LOG2
+Content/C/Users/alice/UsrClass.dat
+Content/C/Users/alice/AppData/Roaming/Microsoft/Windows/Recent/Document.lnk
+Content/C/Users/alice/AppData/Roaming/Microsoft/Windows/Recent/AutomaticDestinations/abc.automaticDestinations-ms
+Content/C/Users/alice/AppData/Roaming/Microsoft/Windows/Recent/CustomDestinations/abc.customDestinations-ms
+Content/C/Windows/Prefetch/NOTEPAD.EXE-12345678.pf
+Content/C/$Extend/$I30
+Content/C/Users/alice/$I30

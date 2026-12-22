@@ -1,0 +1,53 @@
+title: Suspicious Local Group Membership Enumeration (4798)
+id: 8b4d2a9f-1c63-4f7e-92a7-3e89c5b4f01a
+status: stable
+description: >
+  Detects Security 4798 (user's local group membership enumerated) from a
+  CallerProcessName outside the benign Windows baseline, or from known
+  reconnaissance tooling (SharpHound / BloodHound / ADRecon / PowerView).
+  High-fidelity discovery signal for T1087.001 / T1069.001 after foothold.
+references:
+  - https://forenza.io/windows-security-event-4798-user-local-group-membership-enumerated/
+  - https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4798
+  - https://attack.mitre.org/techniques/T1087/001/
+  - https://attack.mitre.org/techniques/T1069/001/
+author: FindEvil
+date: 2026/07/20
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4798
+  filter_benign_callers:
+    CallerProcessName|endswith:
+      - '\System32\svchost.exe'
+      - '\System32\lsass.exe'
+      - '\System32\mmc.exe'
+      - '\System32\services.exe'
+      - '\System32\wbem\WmiPrvSE.exe'
+      - '\SysWOW64\svchost.exe'
+      - '\SysWOW64\mmc.exe'
+  attacker_tools:
+    CallerProcessName|endswith:
+      - '\SharpHound.exe'
+      - '\BloodHound.exe'
+      - '\ADRecon.exe'
+      - '\PowerView.exe'
+      - 'SharpHound.exe'
+      - 'BloodHound.exe'
+  condition: (selection and attacker_tools) or (selection and not filter_benign_callers)
+fields:
+  - SubjectUserName
+  - SubjectDomainName
+  - TargetUserName
+  - CallerProcessId
+  - CallerProcessName
+falsepositives:
+  - Legitimate admin use of net.exe / whoami / PowerShell Get-LocalGroupMember
+  - Software inventory / EDR agents that enumerate local groups (tune allow-list)
+level: high
+tags:
+  - attack.discovery
+  - attack.t1087.001
+  - attack.t1069.001

@@ -1,0 +1,7 @@
+{
+  "case_name": "contoso",
+  "system_name": "WS-02",
+  "type": "evtx",
+  "metadata": {"event_code": "7045"},
+  "search_blob": "Service installed Google Updater Internal Service"
+}

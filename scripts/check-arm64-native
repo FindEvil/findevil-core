@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Wrapper for scripts/check_arm64_native.py — native arm64 ELF gate (#662).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 "${ROOT}/scripts/check_arm64_native.py" "$@"

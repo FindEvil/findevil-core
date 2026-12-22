@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-browser-activity-record.schema.json",
+  "title": "BrowserActivityOcsfRecord",
+  "description": "One Browser activity OCSF record (Visit, Typed search, Download, Cookie, Saved login, Session tab, or Media playback). Companion to spec-architecture-browser-activity.md. Placeholders only (contoso, WS-01, alice).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "class_uid",
+    "type_uid",
+    "activity_id",
+    "category_uid",
+    "severity_id",
+    "time",
+    "metadata",
+    "unmapped"
+  ],
+  "properties": {
+    "class_uid": {
+      "type": "integer",
+      "enum": [4002, 1001]
+    },
+    "type_uid": {
+      "type": "integer",
+      "enum": [400204, 100101]
+    },
+    "activity_id": {
+      "type": "integer",
+      "enum": [4, 1]
+    },
+    "category_uid": {
+      "type": "integer",
+      "enum": [4, 1]
+    },
+    "severity_id": {
+      "type": "integer",
+      "const": 1
+    },
+    "time": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Unix milliseconds UTC"
+    },
+    "http_request": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "url": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "url": { "type": "string" },
+            "hostname": { "type": "string" },
+            "path": { "type": "string" },
+            "scheme": { "type": "string" }
+          }
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "user": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "type_id": { "type": "integer" }
+      }
+    },
+    "unmapped": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["record_kind", "browser_engine"],
+      "properties": {
+        "record_kind": {
+          "type": "string",
+          "enum": [
+            "visit",
+            "download",
+            "typed_search",
+            "cookie",
+            "saved_login",
+            "session_tab",
+            "media_playback"
+          ]
+        },
+        "browser_engine": {
+          "type": "string",
+          "enum": ["chromium", "firefox", "safari", "webcache"]
+        },
+        "browser_product": { "type": "string" },
+        "browser_profile": { "type": "string" },
+        "visit_type": { "type": "string" },
+        "download_state": { "type": "string" },
+        "query": { "type": "string" },
+        "url": { "type": "string" },
+        "title": { "type": "string" },
+        "cookie_name": { "type": "string" },
+        "cookie_host": { "type": "string" },
+        "cookie_path": { "type": "string" },
+        "cookie_value": { "type": "string" },
+        "value_encrypted": { "type": "boolean" },
+        "username": { "type": "string" },
+        "password_present": { "type": "boolean" },
+        "watch_time_s": { "type": "integer" },
+        "http_only": { "type": "boolean" },
+        "secure": { "type": "boolean" },
+        "source_path": { "type": "string" }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["version"],
+      "properties": {
+        "version": { "type": "string", "const": "1.7.0" }
+      }
+    }
+  }
+}

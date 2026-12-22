@@ -1,0 +1,45 @@
+{
+  "class_uid": 1007,
+  "type_uid": 100701,
+  "activity_id": 1,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 0,
+  "process": {
+    "name": "powershell.exe",
+    "command_line": "Get-Process"
+  },
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "actor": {
+    "user": {
+      "name": "TestUser"
+    }
+  },
+  "unmapped": {
+    "source_file": "case1/system1/Users/TestUser/AppData/Roaming/Microsoft/Windows/PowerShell/ConsoleHost_history.txt",
+    "file_path": "case1/system1/Users/TestUser/AppData/Roaming/Microsoft/Windows/PowerShell/ConsoleHost_history.txt",
+    "file_name": "ConsoleHost_history.txt",
+    "file_extension": "txt",
+    "artifact_type": "console_history",
+    "command_index": 1,
+    "is_last_command": false,
+    "execution_time_unknown": true
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Console History Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "1970-01-01T00:00:00.000Z",
+  "type": "console_history",
+  "case_name": "demo_case",
+  "system_name": "demo_system"
+}

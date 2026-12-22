@@ -1,0 +1,549 @@
+artifact_type: evtx
+title: Windows Event Log (EVTX)
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Dispatch key is (channel, event_id). Unlisted events fall back to Event Log
+  Activity class_uid 1008 with full event tree in top-level evtx_raw.
+  Dedicated converters also populate unmapped.evtx_event_data; all events get
+  unmapped.evtx_system and metadata event/log fields. See event_dossiers for
+  field-by-field mapping.
+classes:
+  - class_uid: 3002
+    name: Authentication
+    category_uid: 3
+    schema_url: https://schema.ocsf.io/1.7.0/classes/authentication
+  - class_uid: 4005
+    name: RDP Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/rdp_activity
+  - class_uid: 1008
+    name: Event Log Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/event_log_activity
+    description: Generic fallback for unlisted (channel, event_id) pairs
+  - class_uid: 201004
+    name: Windows Service Activity
+    category_uid: 1
+  - class_uid: 1007
+    name: Process Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/process_activity
+  - class_uid: 1009
+    name: Script Activity
+    category_uid: 1
+  - class_uid: 2004
+    name: Detection Finding
+    category_uid: 2
+    schema_url: https://schema.ocsf.io/1.7.0/classes/detection_finding
+  - class_uid: 1001
+    name: File System Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/file_activity
+  - class_uid: 4003
+    name: DNS Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/dns_activity
+  - class_uid: 201001
+    name: Windows Registry Activity
+    category_uid: 1
+  - class_uid: 4001
+    name: Network Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/network_activity
+    description: Windows Firewall policy/rule change events (Security 4946–4958)
+event_dispatch:
+  - channel: Security
+    event_id: 4624
+    class_uid: 3002
+    activity_id: 1
+    dossier_path: event_dossiers/4624
+    notes: LogonType 7/10 promote to class_uid 4005
+  - channel: Security
+    event_id: 4625
+    class_uid: 3002
+    dossier_path: event_dossiers/4625
+  - channel: Security
+    event_id: 4627
+    class_uid: 3002
+    dossier_path: event_dossiers/4627
+  - channel: Security
+    event_id: 4634
+    class_uid: 3002
+    dossier_path: event_dossiers/4634
+  - channel: Security
+    event_id: 4647
+    class_uid: 3002
+    dossier_path: event_dossiers/4647
+  - channel: Security
+    event_id: 4648
+    class_uid: 3002
+    dossier_path: event_dossiers/4648
+  - channel: Security
+    event_id: 4672
+    class_uid: 3002
+    dossier_path: event_dossiers/4672
+  - channel: Security
+    event_id: 4798
+    class_uid: 1008
+    dossier_path: event_dossiers/4798
+    notes: >-
+      Local group membership enumerated; Subject→actor, Target→user,
+      CallerProcessName→process
+  - channel: Security
+    event_id: 5379
+    class_uid: 1008
+    dossier_path: event_dossiers/5379
+    notes: >-
+      Credential Manager credentials read; TargetName→resources/unmapped.credential_target
+  - channel: Security
+    event_id: 1100
+    class_uid: 1008
+    notes: "Event Log service shut down (often precedes wipe / reboot); no Subject SID"
+  - channel: Security
+    event_id: 1102
+    class_uid: 3002
+    dossier_path: event_dossiers/1102
+    notes: "Security audit log cleared; actor.user.uid = SubjectUserSid (clearer)"
+  - channel: System
+    event_id: 104
+    class_uid: 3002
+    dossier_path: event_dossiers/104
+    notes: >-
+      Any non-Security log cleared (Application, System, PowerShell Classic/Operational,
+      Setup, …). unmapped.cleared_log_channel names which log; actor.user.uid = clearer.
+  - channel: Security
+    event_id: 4688
+    class_uid: 1007
+    activity_id: 1
+  - channel: Security
+    event_id: 4689
+    class_uid: 1007
+    activity_id: 2
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 1
+    class_uid: 1007
+    activity_id: 1
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 3
+    class_uid: 4001
+    activity_id: 1
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 5
+    class_uid: 1007
+    activity_id: 2
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 6
+    class_uid: 1007
+    activity_id: 2
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 7
+    class_uid: 1007
+    activity_id: 99
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 8
+    class_uid: 1007
+    activity_id: 4
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 10
+    class_uid: 1007
+    activity_id: 99
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 11
+    class_uid: 1001
+    activity_id: 1
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 12
+    class_uid: 201001
+    activity_id: 1
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 13
+    class_uid: 201001
+    activity_id: 3
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 14
+    class_uid: 201001
+    activity_id: 5
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 15
+    class_uid: 1001
+    activity_id: 3
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 22
+    class_uid: 4003
+    activity_id: 1
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 23
+    class_uid: 1001
+    activity_id: 4
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 25
+    class_uid: 1007
+    activity_id: 4
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_id: 26
+    class_uid: 1001
+    activity_id: 4
+  - channel: Security
+    event_id: 4697
+    class_uid: 201004
+    dossier_path: event_dossiers/4697
+  - channel: Security
+    event_id: 4946
+    class_uid: 4001
+    activity_id: 99
+    dossier_path: event_dossiers/4946
+    notes: Windows Firewall rule added; unmapped.firewall_change_activity=create
+  - channel: Security
+    event_id: 4947
+    class_uid: 4001
+    activity_id: 99
+    dossier_path: event_dossiers/4947
+    notes: Windows Firewall rule modified; unmapped.firewall_change_activity=update
+  - channel: Security
+    event_id: 4948
+    class_uid: 4001
+    activity_id: 99
+    dossier_path: event_dossiers/4948
+    notes: Windows Firewall rule deleted; unmapped.firewall_change_activity=delete
+  - channel: Security
+    event_id: 4950
+    class_uid: 4001
+    activity_id: 99
+    dossier_path: event_dossiers/4950
+    notes: Windows Firewall setting changed
+  - channel: Security
+    event_id: 4954
+    class_uid: 4001
+    activity_id: 99
+    notes: Windows Firewall Group Policy settings applied
+  - channel: Security
+    event_id: 4956
+    class_uid: 4001
+    activity_id: 99
+    notes: Windows Firewall active profile changed
+  - channel: Security
+    event_id: 4957
+    class_uid: 4001
+    activity_id: 99
+    notes: Windows Firewall did not apply a rule
+  - channel: Security
+    event_id: 4958
+    class_uid: 4001
+    activity_id: 99
+    notes: Windows Firewall rule apply error
+  - channel: System
+    event_id: 7045
+    class_uid: 201004
+    dossier_path: event_dossiers/7045
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 1149
+    class_uid: 4005
+  - channel: Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational
+    event_id: 1149
+    class_uid: 4005
+    dossier_path: event_dossiers/1149
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 21
+    class_uid: 4005
+    dossier_path: event_dossiers/21
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 22
+    class_uid: 4005
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 23
+    class_uid: 4005
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 24
+    class_uid: 4005
+    dossier_path: event_dossiers/24
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 25
+    class_uid: 4005
+  - channel: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+    event_id: 40
+    class_uid: 4005
+    dossier_path: event_dossiers/40
+  - channel: Microsoft-Windows-TerminalServices-RDPClient/Operational
+    event_id: 1024
+    class_uid: 4005
+    dossier_path: event_dossiers/1024
+  - channel: Microsoft-Windows-TerminalServices-RDPClient/Operational
+    event_id: 1025
+    class_uid: 4005
+  - channel: Windows PowerShell
+    event_id: 400
+    class_uid: 1007
+    activity_id: 1
+  - channel: Windows PowerShell
+    event_id: 403
+    class_uid: 1007
+    activity_id: 2
+  - channel: Windows PowerShell
+    event_id: 600
+    class_uid: 1009
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_id: 4103
+    class_uid: 1009
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_id: 4104
+    class_uid: 1009
+    activity_id: 1
+    dossier_path: event_dossiers/4104
+  - channel: Microsoft-Windows-Windows Defender/Operational
+    event_id: 1116
+    class_uid: 2004
+    activity_id: 1
+    dossier_path: event_dossiers/1116
+  - channel: Microsoft-Windows-Windows Defender/Operational
+    event_id: 1117
+    class_uid: 2004
+    activity_id: 2
+objects:
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Host computer name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+      - path: hostname
+        type: string
+        description: Short hostname (without domain)
+        required: false
+      - path: domain
+        type: string
+        description: DNS / AD domain of the host
+        required: false
+      - path: type
+        type: string
+        description: Device type label (e.g. Unknown)
+        required: false
+      - path: os.type
+        type: string
+        description: OS type label (e.g. Windows)
+        required: false
+      - path: os.type_id
+        type: integer
+        description: OCSF OS type_id (100 = Windows)
+        required: false
+  - name: actor
+    fields:
+      - path: user.name
+        type: string
+        description: Actor username
+        required: false
+      - path: user.uid
+        type: string
+        description: Actor SID / uid
+        required: false
+      - path: session.uid
+        type: string
+        description: Logon / session id (TargetLogonId when present)
+        required: false
+  - name: src_endpoint
+    fields:
+      - path: ip
+        type: string
+        description: Source IP
+        required: false
+      - path: name
+        type: string
+        description: Source hostname
+        required: false
+  - name: user
+    fields:
+      - path: name
+        type: string
+        description: Target / related username
+        required: false
+  - name: process
+    applies_to_class_uids: [1007]
+    fields:
+      - path: name
+        type: string
+        description: Process name
+        required: false
+      - path: command_line
+        type: string
+        description: Process command line
+        required: false
+  - name: script
+    applies_to_class_uids: [1009]
+    fields:
+      - path: script_content
+        type: string
+        description: Script block / payload text
+        required: false
+      - path: uid
+        type: string
+        description: Script UID
+        required: false
+  - name: finding_info
+    applies_to_class_uids: [2004]
+    fields:
+      - path: uid
+        type: string
+        description: Finding UID
+        required: false
+      - path: title
+        type: string
+        description: Finding title
+        required: false
+      - path: desc
+        type: string
+        description: Finding description
+        required: false
+  - name: file
+    applies_to_class_uids: [2004]
+    fields:
+      - path: path
+        type: string
+        description: Related file path
+        required: false
+      - path: name
+        type: string
+        description: Related file name
+        required: false
+  - name: win_service
+    applies_to_class_uids: [201004]
+    fields:
+      - path: name
+        type: string
+        description: Windows service name
+        required: false
+      - path: cmd_line
+        type: string
+        description: Service command line
+        required: false
+  - name: evtx_raw
+    applies_to_class_uids: [1008]
+    description: Full Event tree for generic Event Log Activity
+    fields:
+      - path: Event
+        type: object
+        description: Raw fe-evtx Event object
+        required: false
+unmapped:
+  - path: channel
+    type: string
+    description: Windows Event Log channel
+    required: true
+  - path: event_id
+    type: integer
+    description: Event ID
+    required: true
+  - path: time_status
+    type: string
+    description: Timestamp parse status
+    required: false
+  - path: evtx_system
+    type: object
+    description: Structured Event.System snapshot
+    required: true
+  - path: evtx_event_data
+    type: object
+    description: Parsed EventData for dedicated converters
+    required: false
+  - path: logon_type
+    type: integer
+    description: Logon type (auth events)
+    required: false
+  - path: is_rdp
+    type: boolean
+    description: RDP indicator
+    required: false
+  - path: logon_id
+    type: string
+    description: Logon id
+    required: false
+  - path: group_names
+    type: array
+    description: Group names (4627)
+    required: false
+  - path: group_sids
+    type: array
+    description: Group SIDs (4627)
+    required: false
+  - path: privilege_names
+    type: array
+    description: Privilege names (4672)
+    required: false
+  - path: rdp_disconnect_reason
+    type: integer
+    description: RDP disconnect reason code
+    required: false
+  - path: ps_host_id
+    type: string
+    description: PowerShell host id
+    required: false
+  - path: ps_runspace_id
+    type: string
+    description: PowerShell runspace id
+    required: false
+  - path: ps_session_key
+    type: string
+    description: PowerShell session key
+    required: false
+  - path: detection_category
+    type: string
+    description: Defender detection category
+    required: false
+  - path: provider_name
+    type: string
+    description: Provider name for some script events
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: false
+  - path: type
+    type: string
+    description: Artifact type literal evtx
+    required: false
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - event_dossiers/4624/sample_4624_ocsf.json
+  - event_dossiers/4624/sample_4624_network_ocsf.json
+  - event_dossiers/4624_rdp/sample_4624_rdp_ocsf.json
+  - event_dossiers/4625/sample_4625_ocsf.json
+  - event_dossiers/1008/sample_generic_1008_ocsf.json
+  - event_dossiers/4104/sample_powershell_4104_ocsf.json
+  - event_dossiers/1116/sample_defender_1116_ocsf.json
+  - event_dossiers/4697/sample_4697_ocsf.json
+  - event_dossiers/7045/sample_7045_ocsf.json
+  - event_dossiers/4946/sample_4946_ocsf.json
+  - event_dossiers/4948/sample_4948_ocsf.json
+  - event_dossiers/4950/sample_4950_ocsf.json
+dynamic_key_patterns:
+  - "^unmapped\\.evtx_system(\\..+)?$"
+  - "^unmapped\\.evtx_event_data(\\..+)?$"
+  - "^unmapped\\.[A-Za-z0-9_]+$"
+  - "^evtx_raw(\\..+)?$"
+  - "^actor\\.user\\..+$"
+  - "^actor\\.session(\\..+)?$"
+  - "^actor\\.process(\\..+)?$"
+  - "^device\\..+$"
+  - "^src_endpoint\\..+$"
+  - "^user\\..+$"
+  - "^script\\..+$"
+  - "^finding_info\\..+$"
+  - "^file\\..+$"
+  - "^process\\..+$"
+  - "^win_service\\..+$"
+  - "^malware(\\..+)?$"
+  - "^observables(\\..+)?$"
+  - "^resources(\\..+)?$"
+  - "^evidences(\\..+)?$"
+  - "^message$"

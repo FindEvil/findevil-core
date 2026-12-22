@@ -1,0 +1,81 @@
+{
+  "class_uid": 2004,
+  "type_uid": 200401,
+  "activity_id": 1,
+  "category_uid": 2,
+  "severity_id": 4,
+  "impact_id": 3,
+  "time": 1704192686000,
+  "finding_info": {
+    "uid": "a1b2c3d4e5f6789012345678901234ab",
+    "title": "Trojan:BAT/Vigorf.A",
+    "desc": "file: C:\\Users\\x\\malware.exe"
+  },
+  "message": "Microsoft Defender detection: Trojan:BAT/Vigorf.A (file): C:\\Users\\x\\malware.exe",
+  "resources": [
+    {
+      "name": "C:\\Users\\x\\malware.exe",
+      "role_id": 1,
+      "type": "file"
+    }
+  ],
+  "malware": [
+    {
+      "name": "Trojan:BAT/Vigorf.A",
+      "uid": "Trojan:BAT/Vigorf.A",
+      "provider": "Microsoft Defender",
+      "classification_ids": [
+        18
+      ]
+    }
+  ],
+  "observables": [
+    {
+      "type_id": 45,
+      "value": "C:\\Users\\x\\malware.exe"
+    }
+  ],
+  "file": {
+    "path": "C:\\Users\\x\\malware.exe",
+    "name": "malware.exe",
+    "type_id": 8
+  },
+  "evidences": [
+    {
+      "file": {
+        "path": "C:\\Users\\x\\malware.exe",
+        "name": "malware.exe",
+        "type_id": 8
+      }
+    }
+  ],
+  "is_alert": true,
+  "status_id": 1,
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "unmapped": {
+    "event_type": "Detection",
+    "log_type": "detection",
+    "artifact_type": "mplog",
+    "av_signature": "Trojan:BAT/Vigorf.A",
+    "detection_type": "file",
+    "file_path": "C:\\Users\\x\\malware.exe",
+    "detection_category": "Trojan"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Defender MP Log Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-01-02T10:51:26.000Z",
+  "type": "defender",
+  "case_name": "demo_case",
+  "system_name": "demo_system"
+}

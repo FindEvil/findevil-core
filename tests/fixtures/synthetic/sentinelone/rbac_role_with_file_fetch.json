@@ -1,0 +1,31 @@
+{
+  "data": {
+    "id": "role-contoso-1",
+    "name": "Contoso Analyst",
+    "permissions": [
+      {
+        "title": "Endpoints",
+        "value": true,
+        "permissions": [
+          { "title": "View Agents", "value": true },
+          { "title": "File Fetch", "value": true }
+        ]
+      },
+      {
+        "title": "Remote Shell",
+        "value": true
+      },
+      {
+        "title": "Threats",
+        "value": true,
+        "permissions": [
+          { "title": "Fetch Threat File", "value": true }
+        ]
+      },
+      {
+        "title": "Alerts",
+        "value": true
+      }
+    ]
+  }
+}

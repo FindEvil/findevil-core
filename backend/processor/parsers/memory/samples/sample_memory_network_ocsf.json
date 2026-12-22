@@ -1,0 +1,52 @@
+{
+  "class_uid": 4001,
+  "category_uid": 4,
+  "activity_id": 1,
+  "type_uid": 400101,
+  "severity_id": 1,
+  "kind": "network",
+  "capture_time_known": true,
+  "time": 1119715220000,
+  "process": {
+    "pid": 1180
+  },
+  "src_endpoint": {
+    "ip": "192.168.0.10",
+    "port": 139
+  },
+  "dst_endpoint": {
+    "ip": "192.168.0.55",
+    "port": 445
+  },
+  "connection_info": {
+    "protocol_name": "tcp",
+    "protocol_num": 6
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Memory Parser (memprocfs)",
+      "vendor_name": "Find Evil",
+      "version": "5.19.5"
+    },
+    "profiles": ["host"]
+  },
+  "unmapped": {
+    "kind": "network",
+    "state": "ESTABLISHED",
+    "state_code": 5,
+    "processed_file_id": 42,
+    "image_sha256": "c4aeeb1b461378eef796944884d1d60adaa99cbae4d035923c144b08deee1e6e",
+    "engine": "memprocfs",
+    "engine_version": "5.19.5",
+    "os_build": "2600"
+  },
+  "@timestamp": "2005-06-25T16:00:20+00:00",
+  "type": "memory",
+  "case_name": "contoso",
+  "system_name": "WS-01"
+}

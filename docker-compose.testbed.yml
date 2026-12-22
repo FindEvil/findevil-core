@@ -1,0 +1,72 @@
+# Local parser testbed (#320) — merge with the base compose file.
+#
+# Usage (prefer the wrapper):
+#   export TESTBED_CORPUS="$HOME/Documents/fe-artifact-library"
+#   ./scripts/testbed
+#
+# Per-pass CPU caps: scripts/testbed writes a temporary override with service
+# `cpus:` / `cpuset:` / deploy.resources.limits.cpus (Compose Spec, incl. v5.x).
+# Do not use `docker compose run --cpus` — Compose v5.8.1 (and many earlier
+# builds) reject that flag with "unknown flag: --cpus".
+#
+# Optional: TESTBED_DOCKER_CPUS is set by scripts/testbed for each pass and
+# interpolated below so the limit is visible in `compose config` even without
+# the override file (override remains the primary path).
+#
+# Or manually:
+#   docker compose -f docker-compose.yml -f docker-compose.testbed.yml \
+#     --profile testbed run --rm --no-deps testbed
+#
+# Reuses the backend/parser image. Corpus is mounted read-only. Network is disabled.
+# See docs/testbed/README.md.
+
+services:
+  testbed:
+    profiles: ["testbed"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    network_mode: "none"
+    # Fractional CPU cap when TESTBED_DOCKER_CPUS is set (Compose Spec / v5.x).
+    # Empty default = no limit (finalize pass). Override file still sets cpus.
+    cpus: ${TESTBED_DOCKER_CPUS:-0.000}
+    environment:
+      SKIP_DB_MIGRATE: "1"
+      # Offline / network_mode=none: no Postgres. SQLite is enough to load settings
+      # for manage.py testbed (parsers never touch the ORM in the dry path).
+      DJANGO_USE_SQLITE_TESTS: "1"
+      DJANGO_SETTINGS_MODULE: file_processor.settings
+      DJANGO_SECRET_KEY: testbed-local-only
+      DEBUG: "False"
+      TESTBED_CORPUS: /corpus
+      TESTBED_RESULTS_DIR: /results
+      TESTBED_SINK: dry
+      FE_TESTBED_DRY: "1"
+      ELASTICSEARCH_HOSTS: http://127.0.0.1:9
+      PYTHONUNBUFFERED: "1"
+      TESTBED_RUN_LOG: ${TESTBED_RUN_LOG:-}
+      GIT_SHA: ${GIT_SHA:-}
+      TESTBED_MACHINE_CORES: ${TESTBED_MACHINE_CORES:-}
+      FE_PARSER_THREADS: ${FE_PARSER_THREADS:-}
+      RAYON_NUM_THREADS: ${RAYON_NUM_THREADS:-}
+      TESTBED_PASS_CORES: ${TESTBED_PASS_CORES:-}
+      TESTBED_CORES: ${TESTBED_CORES:-}
+      # Overhead A/B: 0 disables stage recording. Default on.
+      TESTBED_STAGE_TIMING: ${TESTBED_STAGE_TIMING:-1}
+    volumes:
+      - type: bind
+        source: ${TESTBED_CORPUS}
+        target: /corpus
+        read_only: true
+      - type: bind
+        source: ${TESTBED_RESULTS_DIR:-./testbed-results}
+        target: /results
+    # Offline only — no Postgres, Redis, or Elasticsearch.
+    command:
+      - python
+      - manage.py
+      - testbed
+      - --corpus
+      - /corpus
+      - --results-dir
+      - /results

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-investigation-case-merge-request.schema.json",
+  "title": "InvestigationCaseMergeProposal",
+  "description": "Merge proposal joining two or more Investigation Cases within the same organization. Human confirmation required in Phase 4 (DEC-AI-021). Cross-org merge is FORBIDDEN.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "organization_id",
+    "survivor_case_id",
+    "merged_case_ids",
+    "status",
+    "proposed_by",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "organization_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "survivor_case_id": {
+      "type": "string",
+      "description": "Case that remains open after merge; receives union of members."
+    },
+    "merged_case_ids": {
+      "type": "array",
+      "description": "Cases to merge into survivor (excluding survivor). Minimum 1.",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["proposed", "confirmed", "dismissed"]
+    },
+    "rationale": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Why these cases are believed to be the same breach."
+    },
+    "overlap_summary": {
+      "type": "object",
+      "description": "Optional server-computed overlap hints for UI review.",
+      "additionalProperties": false,
+      "properties": {
+        "shared_ioc_count": { "type": "integer", "minimum": 0 },
+        "shared_identity_count": { "type": "integer", "minimum": 0 },
+        "shared_lead_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "proposed_by": {
+      "type": "string",
+      "enum": ["agent", "human"]
+    },
+    "proposed_by_user_id": {
+      "type": "integer",
+      "nullable": true
+    },
+    "conversation_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "triage_job_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "confirmed_by": {
+      "type": "integer",
+      "nullable": true
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "dismissed_by": {
+      "type": "integer",
+      "nullable": true
+    },
+    "dismissed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

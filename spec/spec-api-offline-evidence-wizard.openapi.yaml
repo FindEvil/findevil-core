@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: Offline Evidence Wizard API
+  version: 1.1.0
+  description: |
+    Extends system upload for the offline Acquire wizard: defer parsing until the analyst
+    confirms extracted host details (hostname, OS, IP).
+
+    After a Collection package is stored, GET `/api/systems/{system_id}/` reports
+    `ingest_progress` so the wizard can name the real work instead of sitting on
+    Uploading 100% or Unzipping 0%. Client poll interval for an in-flight ingest is 500ms.
+
+    **AC-INGEST-001**: After HTTP store ACK, `ingest_progress.phase` is `queued` (or later)
+    — never rely on browser XHR 100% as stored.
+    **AC-INGEST-002**: `preparing_archive` reports `bytes_done` / `bytes_total` for the
+    worker download of the object.
+    **AC-INGEST-003**: `unzipping` reports uncompressed bytes written / archive uncompressed size.
+    **AC-INGEST-004**: `reading_host_details` has no byte denominator (`bytes_total` may be 0).
+    **AC-INGEST-005**: At most one unzip (download + extract) runs at a time on the worker;
+    additional jobs stay `queued`.
+    **AC-INGEST-006**: `POST .../uploads/reingest/` re-queues unzip from the stored object
+    without requiring a new upload.
+
+paths:
+  /api/systems/{system_id}/:
+    get:
+      summary: System detail including offline ingest progress
+      parameters:
+        - name: system_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: System record; poll while ingest is in flight
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/System"
+        "404":
+          description: System not found
+
+  /api/systems/{system_id}/uploads/reingest/:
+    post:
+      summary: Re-queue unzip from an already-stored Collection package
+      parameters:
+        - name: system_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - compressed_file_id
+              properties:
+                compressed_file_id:
+                  type: integer
+                defer_parsing:
+                  type: boolean
+      responses:
+        "200":
+          description: Ingest re-queued
+        "404":
+          description: System or compressed file not found
+        "409":
+          description: No cloud object to re-ingest
+
+  /api/systems/{system_id}/upload/:
+    post:
+      summary: Upload compressed evidence for a system
+      parameters:
+        - name: system_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                defer_parsing:
+                  type: string
+                  description: |
+                    When `true` or `1`, unzip and extract registry metadata only;
+                    set system status to `Awaiting Confirmation` and do not scan/parse.
+                  enum: ["true", "1", "false", "0"]
+      responses:
+        "201":
+          description: Compressed file record created; Celery extraction queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompressedFile"
+        "404":
+          description: System not found
+
+  /api/systems/{system_id}/confirm-offline-evidence/:
+    post:
+      summary: Confirm wizard-extracted system details and start parsing
+      parameters:
+        - name: system_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmOfflineEvidenceRequest"
+      responses:
+        "202":
+          description: System updated; background finalize and parse pipeline queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfirmOfflineEvidenceResponse"
+        "400":
+          description: Invalid system details
+        "409":
+          description: System is not awaiting confirmation
+        "404":
+          description: System not found
+
+components:
+  schemas:
+    CompressedFile:
+      type: object
+      properties:
+        id:
+          type: integer
+        file:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+        extracted_file_count:
+          type: integer
+
+    ConfirmOfflineEvidenceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        hostname:
+          type: string
+        os:
+          type: string
+          enum: [Windows, Linux, macOS]
+        ip_address:
+          type: string
+          format: ipv4
+        os_display_name:
+          type: string
+        upload_filename:
+          type: string
+          description: Original archive name for acquisition audit log
+
+    ConfirmOfflineEvidenceResponse:
+      type: object
+      required:
+        - system
+        - acquisition_job
+        - acquisition_job_id
+        - acquisition_display_id
+        - celery_task_id
+        - message
+      properties:
+        system:
+          $ref: "#/components/schemas/System"
+        acquisition_job:
+          type: object
+          description: Running acquisition job created synchronously on confirm
+        acquisition_job_id:
+          type: integer
+        acquisition_display_id:
+          type: string
+          example: ACQ-000007
+        celery_task_id:
+          type: string
+          description: Celery task id for finalize_offline_evidence_task
+        message:
+          type: string
+
+    System:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        hostname:
+          type: string
+        os:
+          type: string
+        ip_address:
+          type: string
+        os_display_name:
+          type: string
+        os_version:
+          type: string
+        ip_addresses:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          description: |
+            Wizard staging systems use `Awaiting Confirmation` (hidden from org system list).
+        processing_progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Coarse 0–100 derived from ingest_progress for older clients.
+        ingest_progress:
+          $ref: "#/components/schemas/IngestProgress"
+        system_info_extracted:
+          type: boolean
+
+    IngestProgress:
+      type: object
+      required:
+        - phase
+        - bytes_done
+        - bytes_total
+      properties:
+        phase:
+          type: string
+          enum:
+            - stored
+            - queued
+            - preparing_archive
+            - unzipping
+            - reading_host_details
+            - ready
+            - failed
+        bytes_done:
+          type: integer
+          minimum: 0
+        bytes_total:
+          type: integer
+          minimum: 0
+          description: Uncompressed archive bytes while unzipping; object size while preparing. 0 when unknown.

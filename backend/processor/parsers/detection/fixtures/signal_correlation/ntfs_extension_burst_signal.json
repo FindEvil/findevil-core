@@ -1,0 +1,10 @@
+{
+  "signal_id": "golden-ntfs-ext-burst",
+  "rule_id": "897b281f-7f2b-5128-b33f-8f68b3305f3a",
+  "time": 1700000000000,
+  "severity_id": 4,
+  "rule_level": "high",
+  "entities": {
+    "file_path": "/Users/alice/Documents/campaign/budget.xlsx.locked"
+  }
+}

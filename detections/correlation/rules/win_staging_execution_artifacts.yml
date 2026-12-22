@@ -1,0 +1,14 @@
+id: a1b2c3d4-0002-4000-8000-000000000002
+version: 1
+title: Staging indicators on shared executable path (prefetch + Amcache)
+description: >
+  Correlates staging-style prefetch and Amcache signals that reference the same file path.
+match:
+  entity: file_path
+  time_window_minutes: 30
+require_rule_ids:
+  - c179a999-95a4-57a9-b822-d08d4138b5c1
+  - 650ed1fb-cffc-5a0a-b585-452e53ca41de
+tags:
+  - baseline.family.execution
+  - signal.correlation

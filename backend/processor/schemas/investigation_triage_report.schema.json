@@ -1,0 +1,441 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-investigation-triage-report.schema.json",
+  "title": "InvestigationTriageReport",
+  "description": "Structured report produced by a Phase 3 Investigation AI triage job (Investigation Run). Normative companion to spec-architecture-investigation-ai.md and spec-api-investigation-triage-jobs.openapi.yaml. MUST NOT be indexed into Elasticsearch detection-findings indices.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "organization_id",
+    "generated_at",
+    "summary",
+    "top_findings",
+    "suggested_pivots",
+    "coverage_gaps",
+    "citations",
+    "proposed_lead_ids",
+    "stop_reason",
+    "budget_usage"
+  ],
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "description": "Triage job / Investigation Run id.",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "organization_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "summary": {
+      "type": "string",
+      "description": "Executive summary of the triage pass for analysts.",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "top_findings": {
+      "type": "array",
+      "description": "Highest-signal findings or evidence themes explained with citations.",
+      "maxItems": 25,
+      "items": {
+        "$ref": "#/$defs/TopFinding"
+      }
+    },
+    "suggested_pivots": {
+      "type": "array",
+      "description": "Recommended next investigation steps.",
+      "maxItems": 25,
+      "items": {
+        "$ref": "#/$defs/SuggestedPivot"
+      }
+    },
+    "coverage_gaps": {
+      "type": "array",
+      "description": "Areas the job could not cover (missing evidence, empty indices, budget stop).",
+      "maxItems": 25,
+      "items": {
+        "$ref": "#/$defs/CoverageGap"
+      }
+    },
+    "citations": {
+      "type": "array",
+      "description": "Deduplicated citations supporting factual claims in the report.",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/Citation"
+      }
+    },
+    "proposed_lead_ids": {
+      "type": "array",
+      "description": "Lead ids created via propose_lead during this job (status=proposed only).",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "packaged_case_id": {
+      "type": "string",
+      "description": "Investigation Case id created or updated when packaging leads from this job.",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "packaged_case_created": {
+      "type": "boolean",
+      "description": "True when packaging created a new case; false when an existing related open case was reused."
+    },
+    "stop_reason": {
+      "$ref": "#/$defs/StopReason"
+    },
+    "budget_usage": {
+      "$ref": "#/$defs/BudgetUsage"
+    },
+    "root_cause": {
+      "$ref": "#/$defs/RootCause",
+      "description": "Optional structured root-cause hypothesis for benchmarking and analyst review."
+    },
+    "patient_zero": {
+      "$ref": "#/$defs/PatientZero",
+      "description": "Optional first-compromised host/account hypothesis."
+    },
+    "ordered_timeline": {
+      "type": "array",
+      "description": "Optional ordered infection/activity timeline (earliest first).",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/TimelineEvent"
+      }
+    }
+  },
+  "$defs": {
+    "StopReason": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "budget_steps",
+        "budget_time",
+        "budget_tokens",
+        "budget_docs",
+        "budget_leads",
+        "cancelled",
+        "inference_error",
+        "internal_error"
+      ]
+    },
+    "Citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "organization_id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["finding", "document", "identity", "system", "detection_run", "other"]
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "index": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Required when type=document."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "organization_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url_hint": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional relative UI path hint for the frontend."
+        }
+      }
+    },
+    "SearchPivot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["query"],
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "indices": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      }
+    },
+    "AttackTechniqueId": {
+      "type": "string",
+      "description": "MITRE ATT&CK technique or sub-technique id (e.g. T1547.001).",
+      "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$",
+      "maxLength": 16
+    },
+    "TopFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "explanation", "citations"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "severity_hint": {
+          "type": "string",
+          "enum": ["informational", "low", "medium", "high", "critical", "unknown"]
+        },
+        "finding_id": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional detection finding id when the theme maps to one finding."
+        },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/Citation"
+          }
+        },
+        "corroboration_status": {
+          "type": "string",
+          "enum": ["corroborated", "single_source", "unchallenged"],
+          "description": "Challenge-pass annotation. single_source findings look weaker."
+        },
+        "artifact_type": {
+          "type": "string",
+          "description": "Optional forensic artifact family (e.g. evtx, registry, prefetch, mft, process).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "artifact_path": {
+          "type": "string",
+          "description": "Optional filesystem path or Windows registry key associated with the finding.",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional event time for the finding when known."
+        },
+        "attack_technique_id": {
+          "$ref": "#/$defs/AttackTechniqueId"
+        }
+      }
+    },
+    "TimelineEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "description"],
+      "properties": {
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-based position in the ordered timeline (earliest = 1)."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "artifact_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "artifact_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "attack_technique_id": {
+          "$ref": "#/$defs/AttackTechniqueId"
+        },
+        "citations": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Citation"
+          }
+        }
+      }
+    },
+    "RootCause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "host": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "user": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "artifact_path": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "attack_technique_id": {
+          "$ref": "#/$defs/AttackTechniqueId"
+        },
+        "citations": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Citation"
+          }
+        }
+      }
+    },
+    "PatientZero": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "user": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "first_seen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "citations": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Citation"
+          }
+        }
+      }
+    },
+    "SuggestedPivot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "rationale"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "search_pivot": {
+          "$ref": "#/$defs/SearchPivot"
+        }
+      }
+    },
+    "CoverageGap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "findings",
+            "process",
+            "network",
+            "identity",
+            "persistence",
+            "timeline",
+            "evidence_missing",
+            "budget",
+            "other"
+          ]
+        }
+      }
+    },
+    "BudgetUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps_used",
+        "wall_clock_seconds",
+        "tokens_in",
+        "tokens_out",
+        "docs_fetched",
+        "leads_proposed"
+      ],
+      "properties": {
+        "steps_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wall_clock_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "docs_fetched": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "leads_proposed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

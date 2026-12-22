@@ -1,0 +1,294 @@
+artifact_type: memory
+title: Memory image
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Tickets 3–5 (#518/#519/#520) emit process, network, module, and suspicious
+  rows in the memory index. Process create time known → activity_id 1 Launch;
+  otherwise activity_id 99 Other with capture_time_known false. Network
+  connections stay in memory (kind: network), not the network family — Log
+  source label "Memory (live connections)". Suspicious signs come from MemProcFS
+  FindEvil (forensic findevil.txt) with an allowlisted sign-type set. Command
+  lines are indexed unredacted (Gate 1). Placeholders only (contoso, WS-01).
+  See ADR-0016.
+classes:
+  - class_uid: 1007
+    name: Process Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/process_activity
+    description: Processes observed in a Windows memory image (MemProcFS)
+  - class_uid: 4001
+    name: Network Activity
+    category_uid: 4
+    schema_url: https://schema.ocsf.io/1.7.0/classes/network_activity
+    description: TCP connections observed in a Windows memory image (MemProcFS)
+  - class_uid: 1005
+    name: Module Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/module_activity
+    description: Loaded modules observed in a Windows memory image (MemProcFS)
+  - class_uid: 2004
+    name: Detection Finding
+    category_uid: 2
+    schema_url: https://schema.ocsf.io/1.7.0/classes/detection_finding
+    description: Engine-reported suspicious memory signs (MemProcFS FindEvil)
+activity_mappings:
+  - source: Process create time reported by the engine
+    activity_id: 1
+    meaning: Launch
+    applies_to_class_uids: [1007]
+  - source: Process with no create time
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [1007]
+  - source: TCP ESTABLISHED connection
+    activity_id: 1
+    meaning: Open
+    applies_to_class_uids: [4001]
+  - source: TCP LISTEN endpoint
+    activity_id: 7
+    meaning: Listen
+    applies_to_class_uids: [4001]
+  - source: Other TCP state or no connection time
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [4001]
+  - source: Module load time reported by the engine
+    activity_id: 1
+    meaning: Load
+    applies_to_class_uids: [1005]
+  - source: Module with no load time
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [1005]
+  - source: Suspicious sign with engine time
+    activity_id: 1
+    meaning: Create
+    applies_to_class_uids: [2004]
+  - source: Suspicious sign with no time
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [2004]
+objects:
+  - name: process
+    applies_to_class_uids: [1007, 4001, 1005, 2004]
+    fields:
+      - path: pid
+        type: integer
+        description: Process id (owning pid for network/module)
+        required: true
+      - path: name
+        type: string
+        description: Short process image name
+        required: false
+      - path: command_line
+        type: string
+        description: Full command line (unredacted)
+        required: false
+      - path: created_time
+        type: integer
+        description: Process create time as Unix milliseconds when known
+        required: false
+      - path: exit_time
+        type: integer
+        description: Process exit time as Unix milliseconds when known
+        required: false
+      - path: file.path
+        type: string
+        description: User-mode image path
+        required: false
+      - path: parent_process.pid
+        type: integer
+        description: Parent process id
+        required: false
+  - name: actor
+    applies_to_class_uids: [1007, 1005]
+    fields:
+      - path: user.uid
+        type: string
+        description: Token SID when the engine reports one
+        required: false
+      - path: process.pid
+        type: integer
+        description: Owning process id for module rows
+        required: false
+  - name: src_endpoint
+    applies_to_class_uids: [4001]
+    fields:
+      - path: ip
+        type: string
+        description: Local address
+        required: false
+      - path: port
+        type: integer
+        description: Local port
+        required: false
+  - name: dst_endpoint
+    applies_to_class_uids: [4001]
+    fields:
+      - path: ip
+        type: string
+        description: Remote address
+        required: false
+      - path: port
+        type: integer
+        description: Remote port
+        required: false
+  - name: connection_info
+    applies_to_class_uids: [4001]
+    fields:
+      - path: protocol_name
+        type: string
+        description: Protocol name (tcp from MemProcFS net map)
+        required: true
+      - path: protocol_num
+        type: integer
+        description: IANA protocol number
+        required: false
+  - name: module
+    applies_to_class_uids: [1005]
+    fields:
+      - path: base_address
+        type: string
+        description: Module base address as hex string
+        required: true
+      - path: name
+        type: string
+        description: Short module name
+        required: false
+      - path: load_type_id
+        type: integer
+        description: OCSF load type (0 Unknown for snapshot rows)
+        required: true
+      - path: file.path
+        type: string
+        description: Module path on disk when known
+        required: false
+      - path: file.size
+        type: integer
+        description: Image size in memory (bytes)
+        required: false
+  - name: finding_info
+    applies_to_class_uids: [2004]
+    fields:
+      - path: uid
+        type: string
+        description: Stable finding id (sign_type:pid:va)
+        required: true
+      - path: title
+        type: string
+        description: Human title for the FindEvil sign type
+        required: true
+      - path: desc
+        type: string
+        description: Truncated engine detail (no page contents)
+        required: false
+      - path: analytic.name
+        type: string
+        description: FindEvil sign type name
+        required: true
+      - path: analytic.type
+        type: string
+        description: Analytic source label
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Host name (uploader fills system_name)
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+unmapped:
+  - path: kind
+    type: string
+    description: process, network, module, or suspicious
+    required: true
+  - path: state
+    type: string
+    description: TCP state name for network rows
+    required: false
+  - path: state_code
+    type: integer
+    description: Raw MIB_TCP_STATE code for network rows
+    required: false
+  - path: base
+    type: integer
+    description: Numeric module base for module rows
+    required: false
+  - path: size
+    type: integer
+    description: Module image size for module rows
+    required: false
+  - path: sign_type
+    type: string
+    description: FindEvil sign type for suspicious rows
+    required: false
+  - path: virtual_address
+    type: string
+    description: Hex virtual address for suspicious rows
+    required: false
+  - path: virtual_address_int
+    type: integer
+    description: Numeric virtual address for suspicious rows
+    required: false
+  - path: detail
+    type: string
+    description: Truncated engine detail for suspicious rows
+    required: false
+  - path: processed_file_id
+    type: integer
+    description: Django ProcessedFile primary key for this image parse
+    required: false
+  - path: image_sha256
+    type: string
+    description: SHA-256 of the memory image file
+    required: true
+  - path: engine
+    type: string
+    description: Engine name (memprocfs)
+    required: true
+  - path: engine_version
+    type: string
+    description: Pinned MemProcFS version
+    required: true
+  - path: os_build
+    type: string
+    description: Windows build number from the engine when known
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time when time is known
+    required: false
+  - path: type
+    type: string
+    description: Artifact type literal memory
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System / Host identifier
+    required: false
+  - path: kind
+    type: string
+    description: Record kind discriminator (process, network, module, suspicious)
+    required: true
+  - path: capture_time_known
+    type: boolean
+    description: false when time is null
+    required: true
+  - path: time
+    type: integer
+    description: Unix milliseconds event time, or null
+    required: false
+examples:
+  - samples/sample_memory_process_ocsf.json
+  - samples/sample_memory_network_ocsf.json
+  - samples/sample_memory_module_ocsf.json
+  - samples/sample_memory_suspicious_ocsf.json

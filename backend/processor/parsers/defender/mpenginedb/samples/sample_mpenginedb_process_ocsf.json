@@ -1,0 +1,45 @@
+{
+  "class_uid": 1007,
+  "category_uid": 1,
+  "activity_id": 1,
+  "type_uid": 100701,
+  "severity_id": 1,
+  "time": 1655526400000,
+  "message": "Defender monitored process",
+  "process": {
+    "pid": 4242,
+    "created_time": 1655526400000,
+    "file": {
+      "path": "C:\\Users\\alice\\tool.exe",
+      "name": "tool.exe",
+      "type_id": 1
+    },
+    "cmd_line": "tool.exe --contoso"
+  },
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil MpEngineDb Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "unmapped": {
+    "record_kind": "process_monitored",
+    "source_table": "BmProcessInfo",
+    "row_id": 1,
+    "provenance": "db",
+    "artifact_path": "ProgramData/Windows Defender/Scans/mpenginedb.db",
+    "db_sha16": "0123456789abcdef",
+    "cmd_line": "tool.exe --contoso",
+    "process_start_time_raw": 133000000000000000
+  },
+  "@timestamp": "2022-06-18T04:26:40+00:00",
+  "type": "mpenginedb",
+  "case_name": "Acme",
+  "system_name": "WS-01"
+}

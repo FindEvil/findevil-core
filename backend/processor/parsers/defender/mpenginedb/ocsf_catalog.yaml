@@ -1,0 +1,214 @@
+artifact_type: mpenginedb
+title: MpEngineDb
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  All eight v1 tables emit OCSF 1.7.0 records into the mpenginedb index. Detection
+  Finding (2004) covers path tags, queues, ASR blocks, and ransomware. File System
+  Activity (1001) covers FileHashes and FileLowFiAsync. Process Activity (1007)
+  covers BmProcessInfo and BackupProcessInfo. MD5/SHA-1 columns are swapped back in
+  the FileHashes extractor. WAL provenance per row is db, wal-only, wal-modified, or
+  unknown. Placeholders only (contoso, WS-01, alice). See ADR-0018.
+classes:
+  - class_uid: 2004
+    name: Detection Finding
+    category_uid: 2
+    schema_url: https://schema.ocsf.io/1.7.0/classes/detection_finding
+    description: Path tags, queues, ASR blocks, ransomware
+  - class_uid: 1001
+    name: File System Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/file_activity
+    description: File hash and LowFi observations
+  - class_uid: 1007
+    name: Process Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/process_activity
+    description: Monitored processes and rollback tracking
+activity_mappings:
+  - source: AttributePersistContext path tag or ASR rule state
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [2004]
+  - source: FileHashes or FileLowFiAsync
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [1001]
+  - source: BmProcessInfo Launch
+    activity_id: 1
+    meaning: Launch
+    applies_to_class_uids: [1007]
+  - source: BackupProcessInfo tracking or first start
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [1007]
+  - source: ProcessBlockHistory or ransomware detection
+    activity_id: 1
+    meaning: Create
+    applies_to_class_uids: [2004]
+objects:
+  - name: finding_info
+    applies_to_class_uids: [2004]
+    fields:
+      - path: uid
+        type: string
+        description: Stable finding id
+        required: true
+      - path: title
+        type: string
+        description: Context text, or a short fallback when Context is empty
+        required: true
+  - name: file
+    fields:
+      - path: path
+        type: string
+        description: FilePath for path_tag rows. Absent for ASR rows and FileHashes.
+        required: false
+      - path: name
+        type: string
+        description: Basename of FilePath
+        required: false
+      - path: type_id
+        type: integer
+        description: OCSF file type (1 = Regular File)
+        required: false
+      - path: hashes
+        type: array
+        description: MD5, SHA-1 (swapped back), SHA-256, and CTPH/ssdeep when present
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Host name (uploader fills system_name)
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+unmapped:
+  - path: record_kind
+    type: string
+    description: path_tag, attack_score, file_hashed, process_monitored, and other kinds in OCSF_SCHEMA.md
+    required: true
+  - path: source_table
+    type: string
+    description: One of the eight v1 SQLite tables
+    required: true
+  - path: row_id
+    type: integer
+    description: SQLite rowid when the table has one
+    required: false
+  - path: row_key
+    type: string
+    description: Stable content hash when the table is WITHOUT ROWID (used in document ids)
+    required: false
+  - path: provenance
+    type: string
+    description: db, wal-only, wal-modified, or unknown (WAL comparison)
+    required: true
+  - path: artifact_path
+    type: string
+    description: Collected path relative to the system collection, including folders
+    required: true
+  - path: db_sha16
+    type: string
+    description: First 16 hex chars of the evidence DB SHA-256, used in the document id
+    required: true
+  - path: context
+    type: string
+    description: AttributePersistContext.Context
+    required: false
+  - path: expire_time
+    type: string
+    description: ExpireTime as ISO-8601 UTC when the FILETIME is plausible
+    required: false
+  - path: expire_time_raw
+    type: integer
+    description: ExpireTime FILETIME
+    required: false
+  - path: insert_time_raw
+    type: integer
+    description: AttributePersistContext.InsertTime FILETIME, kept beside time
+    required: false
+  - path: instance_time_raw
+    type: integer
+    description: FileHashes.InstanceTime FILETIME, kept beside time
+    required: false
+  - path: asr_rule_id
+    type: string
+    description: "GUID after AsrRuleStateChangeFor: when it matches a GUID"
+    required: false
+  - path: time_invalid
+    type: boolean
+    description: Main FILETIME unusable but a secondary time was present, so the row was kept
+    required: false
+  - path: text_truncated
+    type: boolean
+    description: A text or blob value was truncated at the cap
+    required: false
+  - path: volume_serial
+    type: string
+    description: Volume serial rendered XXXX-XXXX
+    required: false
+  - path: mft_entry
+    type: string
+    description: FileID low 48 bits
+    required: false
+  - path: mft_sequence
+    type: integer
+    description: FileID high 16 bits
+    required: false
+  - path: usn
+    type: string
+    description: USN from FileHashes
+    required: false
+  - path: lsh
+    type: string
+    description: LSH column as hex
+    required: false
+  - path: crc
+    type: integer
+    description: CRC column
+    required: false
+  - path: cmd_line
+    type: string
+    description: BmProcessInfo CommandLineArgs retained beside process.cmd_line
+    required: false
+  - path: process_start_time_raw
+    type: integer
+    description: BmProcessInfo ProcessStartTime FILETIME beside process.created_time and time
+    required: false
+  - path: ppid_hash
+    type: string
+    description: BmProcessInfo PPidHash as hex
+    required: false
+  - path: flags
+    type: integer
+    description: BmProcessInfo Flags column
+    required: false
+  - path: monitoring_flags
+    type: integer
+    description: BmProcessInfo MonitoringFlags_Flags column
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time when the main FILETIME is usable
+    required: false
+  - path: type
+    type: string
+    description: Artifact type literal mpenginedb
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_mpenginedb_detection_ocsf.json
+  - samples/sample_mpenginedb_file_ocsf.json
+  - samples/sample_mpenginedb_process_ocsf.json

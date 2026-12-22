@@ -1,0 +1,15 @@
+id: a1b2c3d4-0001-4000-8000-000000000001
+version: 1
+title: NTFS mass extension burst with ransom-note spray (MFT + USN)
+description: >
+  HM-2b baseline hunts for extension rename bursts and ransom-note filename spray on the
+  same host within the correlation window (SC-3 declarative example).
+match:
+  entity: file_path
+  time_window_minutes: 30
+require_rule_ids:
+  - 897b281f-7f2b-5128-b33f-8f68b3305f3a
+  - 06843514-d1af-5797-9052-d292d4f71497
+tags:
+  - baseline.family.ntfs
+  - signal.correlation

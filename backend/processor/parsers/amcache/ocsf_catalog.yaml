@@ -1,0 +1,317 @@
+artifact_type: amcache
+title: Amcache
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Dual-class emitter. File entries (InventoryApplicationFile + legacy File) map
+  to File Query (5007) with activity_id 1 (Query) and query_result_id 1 (Exists).
+  Program entries (InventoryApplication + legacy Programs) map to Software
+  Inventory Info (5020) with activity_id 2 (Collect). On Win10/11 an entry means
+  the file was inventoried, not that it ran. Event time is the registry key
+  last-write, never link_date or install_date. Never name Amcache times
+  first_run, executed, or first_seen.
+classes:
+  - class_uid: 5007
+    name: File Query
+    category_uid: 5
+    schema_url: https://schema.ocsf.io/1.7.0/classes/file_query
+    description: Amcache file inventory entries
+  - class_uid: 5020
+    name: Software Inventory Info
+    category_uid: 5
+    schema_url: https://schema.ocsf.io/1.7.0/classes/software_info
+    description: Amcache program inventory entries
+activity_mappings:
+  - source: InventoryApplicationFile / legacy File entry
+    activity_id: 1
+    meaning: Query
+    applies_to_class_uids: [5007]
+  - source: InventoryApplication / legacy Programs entry
+    activity_id: 2
+    meaning: Collect
+    applies_to_class_uids: [5020]
+objects:
+  - name: file
+    applies_to_class_uids: [5007]
+    fields:
+      - path: name
+        type: string
+        description: Executable basename when present; sparse entries still emit
+        required: false
+      - path: path
+        type: string
+        description: Full file path from Amcache when present
+        required: false
+      - path: type_id
+        type: integer
+        description: OCSF file type (1 = File)
+        required: true
+      - path: size
+        type: integer
+        description: File size in bytes when present
+        required: false
+      - path: version
+        type: string
+        description: Product or binary version string
+        required: false
+      - path: company_name
+        type: string
+        description: Publisher / company from version resources
+        required: false
+      - path: hashes
+        type: array
+        description: SHA-1 fingerprint objects (algorithm_id 2)
+        required: false
+  - name: package
+    applies_to_class_uids: [5020]
+    fields:
+      - path: name
+        type: string
+        description: Installed program name when present; sparse entries still emit
+        required: false
+      - path: version
+        type: string
+        description: Program version
+        required: false
+      - path: vendor_name
+        type: string
+        description: Publisher / vendor
+        required: false
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Host system_name
+        required: true
+      - path: hostname
+        type: string
+        description: Host system_name (duplicate for hunt pivots)
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+unmapped:
+  - path: entry_kind
+    type: string
+    description: inventory_application_file | inventory_application | legacy_file | legacy_program
+    required: true
+  - path: format
+    type: string
+    description: inventory or legacy
+    required: true
+  - path: key_path
+    type: string
+    description: Absolute Amcache registry key path
+    required: true
+  - path: key_last_write
+    type: string
+    description: Entry key last-write as ISO UTC (same instant as time)
+    required: false
+  - path: file_id_raw
+    type: string
+    description: Raw FileId / legacy 101 string before SHA-1 normalization
+    required: false
+    applies_to_class_uids: [5007]
+  - path: program_id
+    type: string
+    description: ProgramId linking a file entry to a program entry
+    required: false
+  - path: program_name
+    type: string
+    description: Resolved program name from ProgramId when present in the same hive
+    required: false
+    applies_to_class_uids: [5007]
+  - path: program_publisher
+    type: string
+    description: Resolved program publisher from ProgramId when present
+    required: false
+    applies_to_class_uids: [5007]
+  - path: link_date
+    type: string
+    description: PE link/compile time (ISO or raw); forgeable; never used as event time
+    required: false
+    applies_to_class_uids: [5007]
+  - path: install_date
+    type: string
+    description: Install date when present (ISO or raw); never used as event time
+    required: false
+  - path: binary_type
+    type: string
+    description: Inventory BinaryType string
+    required: false
+    applies_to_class_uids: [5007]
+  - path: product_name
+    type: string
+    description: Product name from version resources
+    required: false
+  - path: description
+    type: string
+    description: Legacy file description (value c)
+    required: false
+    applies_to_class_uids: [5007]
+  - path: is_os_component
+    type: boolean
+    description: Inventory IsOsComponent flag
+    required: false
+    applies_to_class_uids: [5007]
+  - path: usn
+    type: integer
+    description: USN when present on inventory file entries
+    required: false
+    applies_to_class_uids: [5007]
+  - path: long_path_hash
+    type: string
+    description: Inventory LongPathHash
+    required: false
+    applies_to_class_uids: [5007]
+  - path: file_reference
+    type: string
+    description: Legacy NTFS file reference decoded from the File subkey name
+    required: false
+    applies_to_class_uids: [5007]
+  - path: legacy_time_11
+    type: string
+    description: Legacy value 11 as ISO UTC (sources describe file last-modification FILETIME)
+    required: false
+    applies_to_class_uids: [5007]
+  - path: legacy_time_12
+    type: string
+    description: Legacy value 12 as ISO UTC (sources describe file creation FILETIME)
+    required: false
+    applies_to_class_uids: [5007]
+  - path: legacy_time_17
+    type: string
+    description: Legacy value 17 as ISO UTC (sources describe an entry write FILETIME; not used as OCSF time)
+    required: false
+    applies_to_class_uids: [5007]
+  - path: sha1_partial_file
+    type: boolean
+    description: True when size exceeds the ANSSI 2019 partial-hash cutoff (31457280 bytes)
+    required: false
+    applies_to_class_uids: [5007]
+  - path: user_sid
+    type: string
+    description: InventoryApplication UserSid (installing profile; not mapped to actor)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: root_dir_path
+    type: string
+    description: InventoryApplication RootDirPath
+    required: false
+    applies_to_class_uids: [5020]
+  - path: uninstall_string
+    type: string
+    description: InventoryApplication UninstallString
+    required: false
+    applies_to_class_uids: [5020]
+  - path: entry_type
+    type: string
+    description: Legacy Programs entry type (value 6)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: uninstall_key
+    type: string
+    description: Legacy Programs uninstall key (value 7)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: file_paths
+    type: string
+    description: Legacy Programs file paths (value d)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: product_code
+    type: string
+    description: Legacy Programs product code (value f)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: package_code
+    type: string
+    description: Legacy Programs package code (value 10)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: msi_product_code
+    type: string
+    description: Legacy Programs MSI product code (value 11)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: msi_package_code
+    type: string
+    description: Legacy Programs MSI package code (value 12)
+    required: false
+    applies_to_class_uids: [5020]
+  - path: hive_source
+    type: string
+    description: primary / old / etc. (also duplicated at document root)
+    required: false
+  - path: recovered_from_logs
+    type: boolean
+    description: Whether transaction logs were replayed into the open hive
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from entry key last-write
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal amcache
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: Host system_name
+    required: false
+  - path: source_path
+    type: string
+    description: Path to Amcache.hve on disk
+    required: false
+  - path: hive_source
+    type: string
+    description: Which hive copy produced the docs
+    required: false
+  - path: recovered_from_logs
+    type: boolean
+    description: Transaction-log recovery flag
+    required: false
+  - path: time
+    type: integer
+    description: Entry key last-write as epoch milliseconds
+    required: true
+  - path: class_uid
+    type: integer
+    description: OCSF class (5007 or 5020)
+    required: true
+  - path: type_uid
+    type: integer
+    description: class_uid * 100 + activity_id
+    required: true
+  - path: activity_id
+    type: integer
+    description: OCSF activity id
+    required: true
+  - path: category_uid
+    type: integer
+    description: Discovery (5)
+    required: true
+  - path: severity_id
+    type: integer
+    description: Informational (1)
+    required: true
+  - path: query_result_id
+    type: integer
+    description: File Query result id (1 = Exists); file docs only
+    required: false
+  - path: metadata
+    type: object
+    description: OCSF metadata block
+    required: true
+examples:
+  - samples/sample_amcache_file_ocsf.json
+  - samples/sample_amcache_program_ocsf.json
+dynamic_key_patterns:
+  - "^file\\.hashes\\..+$"
+  - "^metadata\\..+$"

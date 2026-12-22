@@ -1,0 +1,89 @@
+{
+  "class_uid": 2004,
+  "type_uid": 200401,
+  "activity_id": 1,
+  "category_uid": 2,
+  "severity_id": 4,
+  "device": {
+    "name": "HOST01",
+    "type_id": 0,
+    "hostname": "HOST01",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Microsoft-Windows-Windows Defender/Operational",
+    "event_id": 1116,
+    "time_status": "ok",
+    "is_rdp": false,
+    "evtx_event_data": {
+      "Threat Name": "Trojan:Win32/Example.A",
+      "Path": "C:\\Users\\jdoe\\malware.exe",
+      "Category Name": "Trojan",
+      "Detection User": "EXAMPLE\\jdoe"
+    },
+    "detection_category": "Trojan",
+    "evtx_system": {
+      "channel": "Microsoft-Windows-Windows Defender/Operational",
+      "computer": "HOST01",
+      "event_id": 1116,
+      "event_record_id": 300,
+      "system_time": "2024-11-08T16:45:00.000000Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "1116",
+    "log_name": "Microsoft-Windows-Windows Defender/Operational",
+    "log_source": "Microsoft-Windows-EVTX/Microsoft-Windows-Windows Defender/Operational",
+    "original_event_uid": "300",
+    "original_time": "2024-11-08T16:45:00.000000Z",
+    "log_format": "json",
+    "log_provider": "Windows",
+    "sequence": 300
+  },
+  "time": 1731084300000,
+  "actor": {
+    "user": {
+      "name": "jdoe",
+      "domain": "example",
+      "type_id": 1,
+      "type": "User"
+    }
+  },
+  "user": {
+    "name": "jdoe",
+    "domain": "example",
+    "type_id": 1,
+    "type": "User"
+  },
+  "is_alert": true,
+  "finding_info": {
+    "uid": "5cec776ae28c711a02379ea8a9bfcec0",
+    "title": "Trojan:Win32/Example.A",
+    "desc": "C:\\Users\\jdoe\\malware.exe"
+  },
+  "message": "Microsoft Defender: Trojan:Win32/Example.A (C:\\Users\\jdoe\\malware.exe)",
+  "file": {
+    "path": "C:\\Users\\jdoe\\malware.exe",
+    "name": "C:\\Users\\jdoe\\malware.exe",
+    "type_id": 1
+  },
+  "observables": [
+    {
+      "type_id": 45,
+      "value": "C:\\Users\\jdoe\\malware.exe"
+    }
+  ]
+}

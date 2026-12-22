@@ -1,0 +1,6 @@
+name: "Log File Scanner"
+description: "Scans for log files using regex"
+scan_type: "REGEX"
+pattern: ".*\.log$"
+file_type: "log_file"
+parser: "processor.parsers.log_parser" 

@@ -1,0 +1,41 @@
+name: USN Journal
+description: NTFS Update Sequence Number Journal
+scan_type: REGEX
+pattern: (?i)^(?:\$UsnJrnl(?:[_:]|%3A)\$J|\$J)$
+file_type: USNJRNL
+parser: usn
+parser_params: '{input_file} {output_file}'
+
+# Additional metadata for UI
+artifact_type: usnjrnl
+icon: FileHistory
+color: text-purple-500
+
+fields:
+  - name: timestamp
+    type: date
+    description: Time of the USN record
+    
+  - name: filename
+    type: keyword
+    description: Name of the file or directory
+    
+  - name: reason
+    type: keyword
+    description: Reason for the change
+    
+  - name: fileAttributes
+    type: keyword
+    description: File attributes
+    
+  - name: fileReferenceNumber
+    type: keyword
+    description: MFT entry reference number
+    
+  - name: parentFileReferenceNumber
+    type: keyword
+    description: Parent MFT entry reference number
+    
+  - name: usn
+    type: long
+    description: Update Sequence Number

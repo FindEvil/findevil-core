@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://findevil.local/spec/spec-schema-activities-cache-record.schema.json",
+  "title": "ActivitiesCacheOcsfRecord",
+  "description": "One Activities cache OCSF record. Companion to spec-architecture-activities-cache.md. Placeholders only (contoso, WS-01, alice).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "class_uid",
+    "type_uid",
+    "activity_id",
+    "category_uid",
+    "severity_id",
+    "time",
+    "metadata",
+    "unmapped"
+  ],
+  "properties": {
+    "class_uid": {
+      "type": "integer",
+      "enum": [1007, 1001]
+    },
+    "type_uid": {
+      "type": "integer",
+      "enum": [100701, 100102]
+    },
+    "activity_id": {
+      "type": "integer",
+      "enum": [1, 2]
+    },
+    "category_uid": {
+      "type": "integer",
+      "const": 1
+    },
+    "severity_id": {
+      "type": "integer",
+      "const": 1
+    },
+    "time": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Unix milliseconds UTC"
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "user": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "type_id": { "type": "integer" }
+      }
+    },
+    "unmapped": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["record_kind", "on_host"],
+      "properties": {
+        "record_kind": {
+          "type": "string",
+          "enum": ["app_engagement", "content_opened", "clipboard", "other"]
+        },
+        "on_host": { "type": "boolean" },
+        "source_table": {
+          "type": "string",
+          "enum": ["activity", "activity_operation"]
+        },
+        "activity_type": { "type": "integer" },
+        "operation_type": { "type": ["integer", "null"] },
+        "activity_id": { "type": "string" },
+        "app_display_name": { "type": "string" },
+        "display_text": { "type": "string" },
+        "content_uri": { "type": "string" },
+        "clipboard_text": { "type": "string" },
+        "platform_device_id": { "type": "string" },
+        "active_duration_seconds": { "type": "integer" },
+        "source_path": { "type": "string" }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["version"],
+      "properties": {
+        "version": { "type": "string", "const": "1.7.0" }
+      }
+    }
+  }
+}

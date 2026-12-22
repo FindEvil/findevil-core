@@ -1,0 +1,98 @@
+# Dependabot policy
+#
+# Allow patch + minor upgrades after a 5-day cooldown (same idea as npm
+# min-release-age=5 and pip --uploaded-prior-to=P5D). Group them so you review
+# one PR per ecosystem instead of a flood.
+#
+# Block semver-major version updates. Those (Tailwind 4, Node 26 types, Actions
+# v7) need a human-owned PR, not a bot bump.
+#
+# Security advisory PRs are separate, grouped, and not subject to the version
+# cooldown. Keep Settings → Code security → Dependabot alerts and Dependabot
+# security updates enabled. Every bump still has to pass verify.sh.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend/findevilanalyzer
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-patches-minors:
+        applies-to: version-updates
+        update-types:
+          - patch
+          - minor
+        patterns:
+          - "*"
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      pip-patches-minors:
+        applies-to: version-updates
+        update-types:
+          - patch
+          - minor
+        patterns:
+          - "*"
+      pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      actions-patches-minors:
+        applies-to: version-updates
+        update-types:
+          - patch
+          - minor
+        patterns:
+          - "*"
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore(deps)"

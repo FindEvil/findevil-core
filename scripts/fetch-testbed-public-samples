@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Fetch pinned public samples for the parser testbed stage-split proof (#387).
+# Verifies SHA-256 into a gitignored cache and stages a corpus for ./scripts/testbed.
+#
+# Usage:
+#   ./scripts/fetch-testbed-public-samples
+#   ./scripts/fetch-testbed-public-samples --cache-dir /tmp/testbed-public-samples
+#   ./scripts/fetch-testbed-public-samples --only plaso-mft,plaso-system
+#   ./scripts/fetch-testbed-public-samples --force
+#   ./scripts/fetch-testbed-public-samples --copy   # force byte copies (Docker-safe)
+#
+# Staging prefers hardlinks into corpus/ (visible under a corpus-only Docker bind
+# mount). Absolute symlinks into sibling blobs/ are never used — they yield
+# 0 file-steps inside the container. --copy forces full copies.
+#
+# Never commits binaries. Public plaso / DFIR Artifact Museum samples only.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+CACHE=""
+ONLY=""
+FORCE=0
+COPY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --cache-dir)
+      CACHE="${2:?--cache-dir requires a path}"
+      shift 2
+      ;;
+    --cache-dir=*)
+      CACHE="${1#*=}"
+      shift
+      ;;
+    --only)
+      ONLY="${2:?--only requires a comma-separated id list}"
+      shift 2
+      ;;
+    --only=*)
+      ONLY="${1#*=}"
+      shift
+      ;;
+    --force)
+      FORCE=1
+      shift
+      ;;
+    --copy)
+      COPY=1
+      shift
+      ;;
+    -h|--help)
+      sed -n '1,16p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:${PYTHONPATH}}"
+
+python3 - <<'PY' "$CACHE" "$ONLY" "$FORCE" "$COPY"
+import sys
+from pathlib import Path
+
+from processor.testbed.public_samples.fetch import (
+    default_cache_dir,
+    fetch_all,
+    load_manifest,
+    stage_corpus,
+)
+
+cache_arg, only_arg, force_arg, copy_arg = sys.argv[1:5]
+cache = Path(cache_arg).expanduser().resolve() if cache_arg else default_cache_dir()
+only = [s.strip() for s in only_arg.split(",") if s.strip()] if only_arg else None
+force = force_arg == "1"
+link = copy_arg != "1"
+
+doc = load_manifest()
+print(f"manifest samples: {len(doc['samples'])}")
+print(f"cache: {cache}")
+
+paths = fetch_all(cache, force_download=force, sample_ids=only)
+for path in paths:
+    print(f"ok {path.name} ({path.stat().st_size} bytes)")
+
+corpus = stage_corpus(cache, sample_ids=only, link=link)
+print(f"staged corpus: {corpus}")
+for note in doc.get("synthetic_only_parsers") or []:
+    print(f"synthetic-only: {note.get('parser')}: {note.get('reason')}")
+print(f"fetched/verified {len(paths)} samples")
+print("")
+print("Next (Docker required):")
+print(f"  export TESTBED_CORPUS=\"{corpus}\"")
+print("  ./scripts/testbed --sink dry --cores 1,all")
+PY

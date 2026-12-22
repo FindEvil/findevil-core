@@ -1,0 +1,8 @@
+{
+  "class_uid": 1001,
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "mft",
+  "file": {"name": "stage.bin", "path": "\\Windows\\SystemTemp\\stage.bin"},
+  "unmapped": {"is_ads": true, "stream_name": "data"}
+}

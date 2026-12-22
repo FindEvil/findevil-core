@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["fe-evtx", "fe-mft", "fe-compare"]
+exclude = ["fuzz", "registry-spike", "prefetch-spike"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16

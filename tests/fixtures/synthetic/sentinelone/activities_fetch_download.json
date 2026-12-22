@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "id": "7002001001",
+      "activityType": 80,
+      "agentId": "111222333444",
+      "createdAt": "2026-12-01T12:00:00.000000Z",
+      "data": {
+        "commandBatchUuid": "synthetic-batch-uuid-0001",
+        "downloadUrl": "/agents/111222333444/uploads/synthetic-batch/fetch.zip",
+        "filename": "fetch.zip"
+      }
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "totalItems": 1
+  }
+}

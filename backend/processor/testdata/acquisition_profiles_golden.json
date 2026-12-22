@@ -1,0 +1,833 @@
+{
+  "windows_quick": [
+    {
+      "label": "MFT",
+      "remote_path": "\\\\\\\\?\\\\C:\\\\$MFT",
+      "notes": "Primary file timeline"
+    },
+    {
+      "label": "Security.evtx",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\winevt\\\\Logs\\\\Security.evtx",
+      "notes": "Security event log; may be large"
+    },
+    {
+      "label": "System.evtx",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\winevt\\\\Logs\\\\System.evtx",
+      "notes": "System event log"
+    },
+    {
+      "label": "SAM",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SAM",
+      "notes": "Account database; may be locked on live system"
+    },
+    {
+      "label": "SOFTWARE",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SOFTWARE",
+      "notes": "Installed software hive"
+    },
+    {
+      "label": "SYSTEM",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SYSTEM",
+      "notes": "System configuration hive"
+    },
+    {
+      "label": "NTUSER.DAT (per-user)",
+      "remote_path": "C:\\\\Users\\\\*\\\\NTUSER.DAT",
+      "notes": "Per-user hive for profile ownership and Terminal Server Client RDP history"
+    },
+    {
+      "label": "AmCache.hve",
+      "remote_path": "C:\\\\Windows\\\\AppCompat\\\\Programs\\\\Amcache.hve",
+      "notes": "Program inventory and presence with a SHA-1; not proof of execution on Win10+"
+    },
+    {
+      "label": "AmCache.hve.LOG1",
+      "remote_path": "C:\\\\Windows\\\\AppCompat\\\\Programs\\\\Amcache.hve.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "AmCache.hve.LOG2",
+      "remote_path": "C:\\\\Windows\\\\AppCompat\\\\Programs\\\\Amcache.hve.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Archived History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Archived History",
+      "notes": "Older Chromium visits"
+    },
+    {
+      "label": "Chrome History-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome History-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Cookies-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Cookies-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Cookies-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Cookies-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Network Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Network\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Network Cookies-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Network\\\\Cookies-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Network Cookies-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Network\\\\Cookies-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Login Data",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Login Data",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Login Data-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Login Data-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Login Data-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Login Data-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Media History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Media History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Current Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Current Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Last Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Last Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Sessions Tabs",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Sessions\\\\Tabs_*",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Sessions Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Sessions\\\\Session_*",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Archived History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Archived History",
+      "notes": "Older Chromium visits"
+    },
+    {
+      "label": "Edge History-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Edge History-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Edge Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Network Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Network\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Login Data",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Login Data",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Media History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Media History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Current Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Current Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Brave History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\BraveSoftware\\\\Brave-Browser\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Brave History-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\BraveSoftware\\\\Brave-Browser\\\\User Data\\\\*\\\\History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Brave History-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\BraveSoftware\\\\Brave-Browser\\\\User Data\\\\*\\\\History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chromium History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Chromium\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Vivaldi History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Vivaldi\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Opera History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Opera Software\\\\Opera Stable\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Opera GX History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Opera Software\\\\Opera GX Stable\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox places.sqlite",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\places.sqlite",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox places.sqlite-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\places.sqlite-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox places.sqlite-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\places.sqlite-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox cookies.sqlite",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\cookies.sqlite",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox cookies.sqlite-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\cookies.sqlite-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox cookies.sqlite-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\cookies.sqlite-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox logins.json",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\logins.json",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox sessionstore.jsonlz4",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\sessionstore.jsonlz4",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox recovery.jsonlz4",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\sessionstore-backups\\\\recovery.jsonlz4",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "WebCache",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Windows\\\\WebCache\\\\WebCacheV*.dat",
+      "notes": "Legacy IE/Edge Browser activity"
+    },
+    {
+      "label": "ActivitiesCache.db",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\*\\\\ActivitiesCache.db",
+      "notes": "Activities cache"
+    },
+    {
+      "label": "ActivitiesCache.db-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\*\\\\ActivitiesCache.db-wal",
+      "notes": "Supporting file \u2014 used during Activities cache parse, not parsed standalone"
+    },
+    {
+      "label": "ActivitiesCache.db-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\*\\\\ActivitiesCache.db-shm",
+      "notes": "Supporting file \u2014 used during Activities cache parse, not parsed standalone"
+    }
+  ],
+  "windows_full_triage": [
+    {
+      "label": "MFT",
+      "remote_path": "\\\\\\\\?\\\\C:\\\\$MFT",
+      "notes": "Primary file timeline"
+    },
+    {
+      "label": "Security.evtx",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\winevt\\\\Logs\\\\Security.evtx",
+      "notes": "Security event log; may be large"
+    },
+    {
+      "label": "System.evtx",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\winevt\\\\Logs\\\\System.evtx",
+      "notes": "System event log"
+    },
+    {
+      "label": "SAM",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SAM",
+      "notes": "Account database hive (primary)"
+    },
+    {
+      "label": "SAM.LOG",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SAM.LOG",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SAM.LOG1",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SAM.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SAM.LOG2",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SAM.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SAM (RegBack)",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\RegBack\\\\SAM",
+      "notes": "Registry backup copy; supplemental when primary succeeds"
+    },
+    {
+      "label": "SOFTWARE",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SOFTWARE",
+      "notes": "Installed software hive (primary)"
+    },
+    {
+      "label": "SOFTWARE.LOG",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SOFTWARE.LOG",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SOFTWARE.LOG1",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SOFTWARE.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SOFTWARE.LOG2",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SOFTWARE.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SOFTWARE (RegBack)",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\RegBack\\\\SOFTWARE",
+      "notes": "Registry backup copy; supplemental when primary succeeds"
+    },
+    {
+      "label": "SOFTWARE.OLD",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SOFTWARE.OLD",
+      "notes": "Optional prior hive snapshot; fallback/supplemental"
+    },
+    {
+      "label": "SYSTEM",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SYSTEM",
+      "notes": "System configuration hive (primary)"
+    },
+    {
+      "label": "SYSTEM.LOG",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SYSTEM.LOG",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SYSTEM.LOG1",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SYSTEM.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SYSTEM.LOG2",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SYSTEM.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SYSTEM (RegBack)",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\RegBack\\\\SYSTEM",
+      "notes": "Registry backup copy; supplemental when primary succeeds"
+    },
+    {
+      "label": "SECURITY",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SECURITY",
+      "notes": "Security policy hive (primary)"
+    },
+    {
+      "label": "SECURITY.LOG",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SECURITY.LOG",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SECURITY.LOG1",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SECURITY.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SECURITY.LOG2",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\SECURITY.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "SECURITY (RegBack)",
+      "remote_path": "C:\\\\Windows\\\\System32\\\\config\\\\RegBack\\\\SECURITY",
+      "notes": "Registry backup copy; supplemental when primary succeeds"
+    },
+    {
+      "label": "AmCache.hve",
+      "remote_path": "C:\\\\Windows\\\\AppCompat\\\\Programs\\\\Amcache.hve",
+      "notes": "Program inventory and presence with a SHA-1; not proof of execution on Win10+"
+    },
+    {
+      "label": "AmCache.hve.LOG1",
+      "remote_path": "C:\\\\Windows\\\\AppCompat\\\\Programs\\\\Amcache.hve.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "AmCache.hve.LOG2",
+      "remote_path": "C:\\\\Windows\\\\AppCompat\\\\Programs\\\\Amcache.hve.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Archived History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Archived History",
+      "notes": "Older Chromium visits"
+    },
+    {
+      "label": "Chrome History-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome History-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Cookies-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Cookies-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Cookies-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Cookies-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Network Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Network\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Network Cookies-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Network\\\\Cookies-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Network Cookies-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Network\\\\Cookies-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Login Data",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Login Data",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Login Data-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Login Data-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Login Data-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Login Data-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Media History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Media History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Current Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Current Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Last Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Last Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Sessions Tabs",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Sessions\\\\Tabs_*",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Sessions Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Google\\\\Chrome\\\\User Data\\\\*\\\\Sessions\\\\Session_*",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Archived History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Archived History",
+      "notes": "Older Chromium visits"
+    },
+    {
+      "label": "Edge History-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Edge History-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Edge Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Network Cookies",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Network\\\\Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Login Data",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Login Data",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Media History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Media History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge Current Session",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Edge\\\\User Data\\\\*\\\\Current Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Brave History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\BraveSoftware\\\\Brave-Browser\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Brave History-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\BraveSoftware\\\\Brave-Browser\\\\User Data\\\\*\\\\History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Brave History-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\BraveSoftware\\\\Brave-Browser\\\\User Data\\\\*\\\\History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chromium History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Chromium\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Vivaldi History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Vivaldi\\\\User Data\\\\*\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Opera History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Opera Software\\\\Opera Stable\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Opera GX History",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Opera Software\\\\Opera GX Stable\\\\History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox places.sqlite",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\places.sqlite",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox places.sqlite-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\places.sqlite-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox places.sqlite-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\places.sqlite-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox cookies.sqlite",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\cookies.sqlite",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox cookies.sqlite-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\cookies.sqlite-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox cookies.sqlite-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\cookies.sqlite-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox logins.json",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\logins.json",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox sessionstore.jsonlz4",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\sessionstore.jsonlz4",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox recovery.jsonlz4",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Roaming\\\\Mozilla\\\\Firefox\\\\Profiles\\\\*\\\\sessionstore-backups\\\\recovery.jsonlz4",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "WebCache",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\Microsoft\\\\Windows\\\\WebCache\\\\WebCacheV*.dat",
+      "notes": "Legacy IE/Edge Browser activity"
+    },
+    {
+      "label": "ActivitiesCache.db",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\*\\\\ActivitiesCache.db",
+      "notes": "Activities cache"
+    },
+    {
+      "label": "ActivitiesCache.db-wal",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\*\\\\ActivitiesCache.db-wal",
+      "notes": "Supporting file \u2014 used during Activities cache parse, not parsed standalone"
+    },
+    {
+      "label": "ActivitiesCache.db-shm",
+      "remote_path": "C:\\\\Users\\\\*\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\*\\\\ActivitiesCache.db-shm",
+      "notes": "Supporting file \u2014 used during Activities cache parse, not parsed standalone"
+    },
+    {
+      "label": "NTUSER.DAT (per-user)",
+      "remote_path": "C:\\\\Users\\\\*\\\\NTUSER.DAT",
+      "notes": "Per-user hive for profile ownership and Terminal Server Client RDP history"
+    },
+    {
+      "label": "NTUSER.DAT.LOG1 (per-user)",
+      "remote_path": "C:\\\\Users\\\\*\\\\NTUSER.DAT.LOG1",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    },
+    {
+      "label": "NTUSER.DAT.LOG2 (per-user)",
+      "remote_path": "C:\\\\Users\\\\*\\\\NTUSER.DAT.LOG2",
+      "notes": "Supporting file \u2014 used during registry parse, not parsed standalone"
+    }
+  ],
+  "macos_quick": [
+    {
+      "label": "system.log",
+      "remote_path": "/var/log/system.log",
+      "notes": "System log"
+    },
+    {
+      "label": "install.log",
+      "remote_path": "/var/log/install.log",
+      "notes": "Software installation log"
+    },
+    {
+      "label": "wtmp",
+      "remote_path": "/var/log/wtmp",
+      "notes": "Login history (binary)"
+    },
+    {
+      "label": "bash_history",
+      "remote_path": "/var/root/.bash_history",
+      "notes": "Root bash history; user paths vary"
+    },
+    {
+      "label": "zsh_history",
+      "remote_path": "/var/root/.zsh_history",
+      "notes": "Root zsh history; user paths vary"
+    },
+    {
+      "label": "Chrome History",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Archived History",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Archived History",
+      "notes": "Older Chromium visits"
+    },
+    {
+      "label": "Chrome History-wal",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/History-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome History-shm",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/History-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Chrome Cookies",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Network Cookies",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Network/Cookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Login Data",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Login Data",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Media History",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Media History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Current Session",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Current Session",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chrome Sessions Tabs",
+      "remote_path": "/Users/*/Library/Application Support/Google/Chrome/*/Sessions/Tabs_*",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Edge History",
+      "remote_path": "/Users/*/Library/Application Support/Microsoft Edge/*/History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Brave History",
+      "remote_path": "/Users/*/Library/Application Support/BraveSoftware/Brave-Browser/*/History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Chromium History",
+      "remote_path": "/Users/*/Library/Application Support/Chromium/*/History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Vivaldi History",
+      "remote_path": "/Users/*/Library/Application Support/Vivaldi/*/History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Opera History",
+      "remote_path": "/Users/*/Library/Application Support/com.operasoftware.Opera/*/History",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox places.sqlite",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/places.sqlite",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox places.sqlite-wal",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/places.sqlite-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox places.sqlite-shm",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/places.sqlite-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Firefox cookies.sqlite",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/cookies.sqlite",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox logins.json",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/logins.json",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox sessionstore.jsonlz4",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/sessionstore.jsonlz4",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Firefox recovery.jsonlz4",
+      "remote_path": "/Users/*/Library/Application Support/Firefox/Profiles/*/sessionstore-backups/recovery.jsonlz4",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Safari History.db",
+      "remote_path": "/Users/*/Library/Safari/History.db",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Safari Cookies.binarycookies",
+      "remote_path": "/Users/*/Library/Cookies/Cookies.binarycookies",
+      "notes": "Browser activity"
+    },
+    {
+      "label": "Safari History.db-wal",
+      "remote_path": "/Users/*/Library/Safari/History.db-wal",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    },
+    {
+      "label": "Safari History.db-shm",
+      "remote_path": "/Users/*/Library/Safari/History.db-shm",
+      "notes": "Supporting file \u2014 used during browser activity parse, not parsed standalone"
+    }
+  ]
+}

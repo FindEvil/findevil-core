@@ -1,0 +1,3 @@
+# Detection Log sources must cover every indexed Artifact family
+
+A parser that indexes Search records is incomplete until it is a Detection Log source. CI MUST fail when any name in `PRODUCT_ARTIFACT_INDICES` lacks a Log source row whose id is that canonical index. Each family ships a compile fixture whose Sigma `category` is that index and whose ES|QL is `FROM <index>`, never `from *`. We do not generate Log sources from `ocsf_catalog.yaml`: catalog `artifact_type` already drifts from indexes (`ual` vs `useraccesslogging`), and some indexed families have no catalog yet. New parsers add the Log source row and compile fixture on top of the existing OCSF catalog / `OCSF_SCHEMA.md` checklist.

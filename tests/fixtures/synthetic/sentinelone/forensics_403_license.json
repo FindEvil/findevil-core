@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": 4030010,
+      "detail": "Scope does not have remote ops forensics feature",
+      "title": "Forbidden"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "class_uid": 2004,
+  "type_uid": 200401,
+  "activity_id": 1,
+  "category_uid": 2,
+  "severity_id": 1,
+  "status_id": 1,
+  "is_alert": false,
+  "time": 1764579600000,
+  "case_name": "org_contoso_s1",
+  "system_name": "WS-01",
+  "type": "detection_finding",
+  "message": "SentinelOne activity: User Logged In",
+  "device": {
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "finding_info": {
+    "uid": "bbbbbbbb-cccc-dddd-eeee-111111111111",
+    "title": "User Logged In",
+    "desc": "User Logged In",
+    "created_time": 1764579600000,
+    "modified_time": 1764579600000,
+    "analytic": {
+      "name": "User Logged In",
+      "type": "Rule"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "SentinelOne",
+      "vendor_name": "SentinelOne"
+    },
+    "mapping_version": "1.0",
+    "original_event_uid": "bbbbbbbb-cccc-dddd-eeee-111111111111"
+  },
+  "resources": [],
+  "evidences": [],
+  "unmapped": {
+    "rule_engine": "sentinelone",
+    "engine": "sentinelone",
+    "rule_id": "bbbbbbbb-cccc-dddd-eeee-111111111111",
+    "rule_level": "informational",
+    "channel": "activity",
+    "event_id": null,
+    "record_id": "bbbbbbbb-cccc-dddd-eeee-111111111111",
+    "details": "User Logged In",
+    "extra_field_info": "",
+    "source_index": "findings",
+    "source_doc_id": "",
+    "script_block_id": "",
+    "artifact_type": "sentinelone",
+    "item_kind": "activity",
+    "vendor_id": "bbbbbbbb-cccc-dddd-eeee-111111111111",
+    "edr_agent_id": "111222333444",
+    "edr_agent_uuid": "aaaaaaaa-bbbb-cccc-dddd-111111111111",
+    "system_linked": true,
+    "activity_type_name": "User Logged In",
+    "activity_type_id": 23
+  },
+  "@timestamp": "2025-12-01T09:00:00+00:00",
+  "_id": "9b46836302fdb97c5304a4b9d9e302702396eff8d95df2db980e502e51f9c39d"
+}

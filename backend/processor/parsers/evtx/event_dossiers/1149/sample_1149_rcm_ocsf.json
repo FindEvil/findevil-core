@@ -1,0 +1,84 @@
+{
+  "class_uid": 4005,
+  "type_uid": 400599,
+  "activity_id": 99,
+  "category_uid": 4,
+  "severity_id": 1,
+  "device": {
+    "name": "HOST01.example.local",
+    "type_id": 0,
+    "hostname": "HOST01",
+    "domain": "example.local",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+    "event_id": 1149,
+    "time_status": "ok",
+    "is_rdp": true,
+    "rdp_role": "server",
+    "evtx_event_data": {
+      "UserData": {
+        "EventXML": {
+          "Param1": "jdoe",
+          "Param2": "EXAMPLE",
+          "Param3": "203.0.113.10"
+        }
+      }
+    },
+    "evtx_system": {
+      "channel": "Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+      "computer": "HOST01.example.local",
+      "event_id": 1149,
+      "provider_name": "Microsoft-Windows-TerminalServices-RemoteConnectionManager",
+      "event_record_id": 111,
+      "system_time": "2024-11-08T16:36:12.899659Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "1149",
+    "log_name": "Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+    "log_source": "Microsoft-Windows-EVTX/Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+    "log_provider": "Microsoft-Windows-TerminalServices-RemoteConnectionManager",
+    "original_event_uid": "111",
+    "original_time": "2024-11-08T16:36:12.899659Z",
+    "log_format": "json",
+    "sequence": 111
+  },
+  "time": 1731083772899,
+  "actor": {
+    "user": {
+      "name": "jdoe",
+      "domain": "example",
+      "type_id": 1,
+      "type": "User"
+    }
+  },
+  "src_endpoint": {
+    "ip": "203.0.113.10"
+  },
+  "user": {
+    "name": "jdoe",
+    "domain": "example",
+    "type_id": 1,
+    "type": "User"
+  },
+  "dst_endpoint": {
+    "name": "HOST01.example.local",
+    "hostname": "HOST01"
+  },
+  "message": "RDP logon from 203.0.113.10 to HOST01 as example\\jdoe"
+}

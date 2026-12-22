@@ -1,0 +1,124 @@
+{
+  "description": "Public Amcache.hve samples for #394 real-hive tests. Binaries (except committed win10-Amcache.hve) are fetched into a gitignored cache.",
+  "default_cache_dir": "cache",
+  "sources": {
+    "plaso": {
+      "repo": "https://github.com/log2timeline/plaso",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0"
+    },
+    "dfir-artifact-museum": {
+      "repo": "https://github.com/AndrewRathbun/DFIRArtifactMuseum",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT"
+    }
+  },
+  "samples": [
+    {
+      "id": "plaso-Amcache.hve",
+      "source": "plaso",
+      "role": "hive",
+      "group": "plaso-Amcache",
+      "repo_path": "test_data/winreg/Amcache.hve",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/winreg/Amcache.hve",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "bd77d59379c4be223b41aa69dddae52269e8af78f429eabee89b56e6bcd52833",
+      "format": "inventory+legacy",
+      "has_logs": false
+    },
+    {
+      "id": "museum-win2012r2-Amcache.hve",
+      "source": "dfir-artifact-museum",
+      "role": "hive",
+      "group": "museum-win2012r2",
+      "repo_path": "Windows/Amcache/Win2012R2/StolenSzechuan/Amcache.hve",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/Amcache/Win2012R2/StolenSzechuan/Amcache.hve",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "1061bb492f4bb4ac159a6fb8f396a30d37fad0c46f2f7022b737f8803ebe44e2",
+      "format": "legacy",
+      "has_logs": true
+    },
+    {
+      "id": "museum-win2012r2-Amcache.hve.LOG1",
+      "source": "dfir-artifact-museum",
+      "role": "log",
+      "group": "museum-win2012r2",
+      "repo_path": "Windows/Amcache/Win2012R2/StolenSzechuan/Amcache.hve.LOG1",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/Amcache/Win2012R2/StolenSzechuan/Amcache.hve.LOG1",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "8b40782e8b196c12be2561ce9f7065f437df977f92c8fcf242f6710edbabb904",
+      "format": "transaction_log",
+      "has_logs": true
+    },
+    {
+      "id": "museum-win2012r2-Amcache.hve.LOG2",
+      "source": "dfir-artifact-museum",
+      "role": "log",
+      "group": "museum-win2012r2",
+      "repo_path": "Windows/Amcache/Win2012R2/StolenSzechuan/Amcache.hve.LOG2",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/Amcache/Win2012R2/StolenSzechuan/Amcache.hve.LOG2",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "1e6bf316208a8e5f12578835952ef7cdbdb07c167a3528d7016d552deec5018a",
+      "format": "transaction_log",
+      "has_logs": true
+    },
+    {
+      "id": "museum-win11-Amcache.hve",
+      "source": "dfir-artifact-museum",
+      "role": "hive",
+      "group": "museum-win11",
+      "repo_path": "Windows/Amcache/Win11/RathbunVM/Amcache.hve",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/Amcache/Win11/RathbunVM/Amcache.hve",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "87c40807d612640a818662904db5f558c215e03f83d6f050c2a5c4449ac8fede",
+      "format": "inventory",
+      "has_logs": true
+    },
+    {
+      "id": "museum-win11-Amcache.hve.LOG1",
+      "source": "dfir-artifact-museum",
+      "role": "log",
+      "group": "museum-win11",
+      "repo_path": "Windows/Amcache/Win11/RathbunVM/Amcache.hve.LOG1",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/Amcache/Win11/RathbunVM/Amcache.hve.LOG1",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "bffb5f40ef937a7c44245fb3a170eb7b5eb284111391f245c570fd209211df7f",
+      "format": "transaction_log",
+      "has_logs": true
+    },
+    {
+      "id": "museum-win11-Amcache.hve.LOG2",
+      "source": "dfir-artifact-museum",
+      "role": "log",
+      "group": "museum-win11",
+      "repo_path": "Windows/Amcache/Win11/RathbunVM/Amcache.hve.LOG2",
+      "url": "https://raw.githubusercontent.com/AndrewRathbun/DFIRArtifactMuseum/b26e860e0168a47870da9ce8e7681b87691c7ab7/Windows/Amcache/Win11/RathbunVM/Amcache.hve.LOG2",
+      "commit": "b26e860e0168a47870da9ce8e7681b87691c7ab7",
+      "license": "MIT",
+      "sha256": "2cb3494f0a4d51e955d5701e83333f6d4994e8d1d429e2780b5d86dab111ae92",
+      "format": "transaction_log",
+      "has_logs": true
+    }
+  ],
+  "committed": [
+    {
+      "id": "win10-Amcache.hve",
+      "source": "plaso",
+      "role": "hive",
+      "repo_path": "test_data/winreg/win10-Amcache.hve",
+      "url": "https://raw.githubusercontent.com/log2timeline/plaso/34d63daad1beee52006f93de75ff17934700e3af/test_data/winreg/win10-Amcache.hve",
+      "commit": "34d63daad1beee52006f93de75ff17934700e3af",
+      "license": "Apache-2.0",
+      "sha256": "4e574ac939d423947701302bc35d9a0da0b669a5fb86dbf8157a46c6f38f2c6d",
+      "format": "inventory",
+      "has_logs": false,
+      "path": "win10-Amcache.hve"
+    }
+  ]
+}

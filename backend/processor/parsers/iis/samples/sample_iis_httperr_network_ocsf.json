@@ -1,0 +1,48 @@
+{
+  "type": "iis",
+  "case_name": "Acme",
+  "system_name": "WS-01",
+  "@timestamp": "2024-01-15T10:01:00.000Z",
+  "class_uid": 4001,
+  "type_uid": 400104,
+  "activity_id": 4,
+  "category_uid": 4,
+  "severity_id": 1,
+  "time": 1705312860000,
+  "end_time": 1705312860000,
+  "status_detail": "Timer_ConnectionIdle",
+  "raw_data": "2024-01-15 10:01:00 192.0.2.11 50124 198.51.100.1 80 - - - - - Timer_ConnectionIdle -",
+  "src_endpoint": {
+    "ip": "192.0.2.11",
+    "port": 50124
+  },
+  "dst_endpoint": {
+    "ip": "198.51.100.1",
+    "port": 80
+  },
+  "device": {
+    "hostname": "WS-01",
+    "name": "WS-01",
+    "type_id": 0
+  },
+  "unmapped": {
+    "record_kind": "httperr",
+    "iis": {
+      "log_session_uid": "c3d4e5f678901234567890abcdef0123",
+      "log_file": "httperr1.log",
+      "line_no": 6,
+      "s_reason": "Timer_ConnectionIdle"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "original_time": "2024-01-15 10:01:00",
+    "product": {
+      "name": "HTTP API",
+      "vendor_name": "Microsoft",
+      "version": "2.0"
+    },
+    "log_name": "httperr1.log",
+    "log_format": "HTTPERR"
+  }
+}

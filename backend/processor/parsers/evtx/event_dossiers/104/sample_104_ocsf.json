@@ -1,0 +1,93 @@
+{
+  "class_uid": 3002,
+  "type_uid": 300299,
+  "activity_id": 99,
+  "category_uid": 3,
+  "severity_id": 3,
+  "device": {
+    "name": "HOST01.example.local",
+    "type_id": 0,
+    "hostname": "HOST01",
+    "domain": "example.local",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "System",
+    "event_id": 104,
+    "time_status": "ok",
+    "is_rdp": false,
+    "evtx_event_data": {
+      "UserData": {
+        "LogFileCleared": {
+          "SubjectUserSid": "S-1-5-21-111-222-333-1001",
+          "SubjectUserName": "admin",
+          "SubjectDomainName": "EXAMPLE",
+          "SubjectLogonId": "0x1a2b3c",
+          "Channel": "Microsoft-Windows-PowerShell/Operational"
+        }
+      }
+    },
+    "logon_id": "0x1a2b3c",
+    "cleared_log_channel": "Microsoft-Windows-PowerShell/Operational",
+    "evtx_system": {
+      "channel": "System",
+      "computer": "HOST01.example.local",
+      "event_id": 104,
+      "provider_name": "Microsoft-Windows-Eventlog",
+      "event_record_id": 106,
+      "system_time": "2024-11-08T16:36:12.899659Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "104",
+    "log_name": "System",
+    "log_source": "Microsoft-Windows-EVTX/System",
+    "log_provider": "Microsoft-Windows-Eventlog",
+    "original_event_uid": "106",
+    "original_time": "2024-11-08T16:36:12.899659Z",
+    "log_format": "json",
+    "sequence": 106
+  },
+  "time": 1731083772899,
+  "actor": {
+    "user": {
+      "type_id": 1,
+      "type": "User",
+      "name": "admin",
+      "domain": "EXAMPLE",
+      "uid": "S-1-5-21-111-222-333-1001"
+    },
+    "session": {
+      "uid": "0x1a2b3c"
+    }
+  },
+  "user": {
+    "type_id": 1,
+    "type": "User",
+    "name": "admin",
+    "domain": "EXAMPLE",
+    "uid": "S-1-5-21-111-222-333-1001"
+  },
+  "resources": [
+    {
+      "name": "Microsoft-Windows-PowerShell/Operational",
+      "uid": "Microsoft-Windows-PowerShell/Operational",
+      "type": "Windows Event Log Channel",
+      "desc": "admin cleared the PowerShell Event Log"
+    }
+  ],
+  "message": "admin cleared the PowerShell Event Log"
+}

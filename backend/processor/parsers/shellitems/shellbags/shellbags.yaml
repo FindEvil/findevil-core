@@ -1,0 +1,7 @@
+name: ShellBags Parser
+description: Parse Windows ShellBags registry entries from UsrClass.dat and NTUSER.DAT files
+scan_type: REGEX
+pattern: (?i)(UsrClass\.dat|NTUSER\.DAT)$
+file_type: SHELLBAGS
+parser: shellbags2es
+parser_params: '{input_file} {output_file}'

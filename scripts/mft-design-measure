@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Content-free MFT design A vs B measurement on an amplified public $MFT (#339 T4).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:$PYTHONPATH}"
+export DJANGO_USE_SQLITE_TESTS="${DJANGO_USE_SQLITE_TESTS:-1}"
+cd "${ROOT}"
+exec python3 -m processor.testbed.mft_design_measure "$@"

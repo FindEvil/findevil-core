@@ -1,0 +1,755 @@
+categories:
+- file_system
+- registry
+- event_logs
+- execution
+- persistence
+- browser
+- user_activity
+- logs
+- network
+artifacts:
+- id: win_mft
+  name: MFT
+  description: Master File Table for filesystem timeline.
+  os: windows
+  category: file_system
+  paths:
+  - label: MFT
+    remote_path: \\\\?\\C:\\$MFT
+    notes: Primary file timeline
+  supporting_paths: []
+- id: win_event_log_security
+  name: 'Event log: Security'
+  description: Windows Security event log.
+  os: windows
+  category: event_logs
+  paths:
+  - label: Security.evtx
+    remote_path: C:\\Windows\\System32\\winevt\\Logs\\Security.evtx
+    notes: Security event log; may be large
+  supporting_paths: []
+- id: win_event_log_system
+  name: 'Event log: System'
+  description: Windows System event log.
+  os: windows
+  category: event_logs
+  paths:
+  - label: System.evtx
+    remote_path: C:\\Windows\\System32\\winevt\\Logs\\System.evtx
+    notes: System event log
+  supporting_paths: []
+- id: win_registry_sam
+  name: 'Registry hive: SAM'
+  description: Account database hive.
+  os: windows
+  category: registry
+  paths:
+  - label: SAM
+    remote_path: C:\\Windows\\System32\\config\\SAM
+    notes: Account database hive (primary)
+  supporting_paths:
+  - label: SAM.LOG
+    remote_path: C:\\Windows\\System32\\config\\SAM.LOG
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SAM.LOG1
+    remote_path: C:\\Windows\\System32\\config\\SAM.LOG1
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SAM.LOG2
+    remote_path: C:\\Windows\\System32\\config\\SAM.LOG2
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SAM (RegBack)
+    remote_path: C:\\Windows\\System32\\config\\RegBack\\SAM
+    notes: Registry backup copy; supplemental when primary succeeds
+- id: win_registry_software
+  name: 'Registry hive: SOFTWARE'
+  description: Installed software hive.
+  os: windows
+  category: registry
+  paths:
+  - label: SOFTWARE
+    remote_path: C:\\Windows\\System32\\config\\SOFTWARE
+    notes: Installed software hive (primary)
+  supporting_paths:
+  - label: SOFTWARE.LOG
+    remote_path: C:\\Windows\\System32\\config\\SOFTWARE.LOG
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SOFTWARE.LOG1
+    remote_path: C:\\Windows\\System32\\config\\SOFTWARE.LOG1
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SOFTWARE.LOG2
+    remote_path: C:\\Windows\\System32\\config\\SOFTWARE.LOG2
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SOFTWARE (RegBack)
+    remote_path: C:\\Windows\\System32\\config\\RegBack\\SOFTWARE
+    notes: Registry backup copy; supplemental when primary succeeds
+  - label: SOFTWARE.OLD
+    remote_path: C:\\Windows\\System32\\config\\SOFTWARE.OLD
+    notes: Optional prior hive snapshot; fallback/supplemental
+- id: win_registry_system
+  name: 'Registry hive: SYSTEM'
+  description: System configuration hive.
+  os: windows
+  category: registry
+  paths:
+  - label: SYSTEM
+    remote_path: C:\\Windows\\System32\\config\\SYSTEM
+    notes: System configuration hive (primary)
+  supporting_paths:
+  - label: SYSTEM.LOG
+    remote_path: C:\\Windows\\System32\\config\\SYSTEM.LOG
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SYSTEM.LOG1
+    remote_path: C:\\Windows\\System32\\config\\SYSTEM.LOG1
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SYSTEM.LOG2
+    remote_path: C:\\Windows\\System32\\config\\SYSTEM.LOG2
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SYSTEM (RegBack)
+    remote_path: C:\\Windows\\System32\\config\\RegBack\\SYSTEM
+    notes: Registry backup copy; supplemental when primary succeeds
+- id: win_registry_security
+  name: 'Registry hive: SECURITY'
+  description: Security policy hive.
+  os: windows
+  category: registry
+  paths:
+  - label: SECURITY
+    remote_path: C:\\Windows\\System32\\config\\SECURITY
+    notes: Security policy hive (primary)
+  supporting_paths:
+  - label: SECURITY.LOG
+    remote_path: C:\\Windows\\System32\\config\\SECURITY.LOG
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SECURITY.LOG1
+    remote_path: C:\\Windows\\System32\\config\\SECURITY.LOG1
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SECURITY.LOG2
+    remote_path: C:\\Windows\\System32\\config\\SECURITY.LOG2
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: SECURITY (RegBack)
+    remote_path: C:\\Windows\\System32\\config\\RegBack\\SECURITY
+    notes: Registry backup copy; supplemental when primary succeeds
+- id: win_registry_ntuser
+  name: 'Registry hive: NTUSER.DAT (per-user)'
+  description: Per-user hive for profile ownership and Terminal Server Client RDP history.
+  os: windows
+  category: registry
+  paths:
+  - label: NTUSER.DAT (per-user)
+    remote_path: C:\\Users\\*\\NTUSER.DAT
+    notes: Per-user hive for profile ownership and Terminal Server Client RDP history
+  supporting_paths:
+  - label: NTUSER.DAT.LOG1 (per-user)
+    remote_path: C:\\Users\\*\\NTUSER.DAT.LOG1
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: NTUSER.DAT.LOG2 (per-user)
+    remote_path: C:\\Users\\*\\NTUSER.DAT.LOG2
+    notes: Supporting file — used during registry parse, not parsed standalone
+- id: win_amcache
+  name: Amcache
+  description: Program inventory and presence with a SHA-1; not proof of execution on Win10+.
+  os: windows
+  category: execution
+  paths:
+  - label: AmCache.hve
+    remote_path: C:\\Windows\\AppCompat\\Programs\\Amcache.hve
+    notes: Program inventory and presence with a SHA-1; not proof of execution on Win10+
+  supporting_paths:
+  - label: AmCache.hve.LOG1
+    remote_path: C:\\Windows\\AppCompat\\Programs\\Amcache.hve.LOG1
+    notes: Supporting file — used during registry parse, not parsed standalone
+  - label: AmCache.hve.LOG2
+    remote_path: C:\\Windows\\AppCompat\\Programs\\Amcache.hve.LOG2
+    notes: Supporting file — used during registry parse, not parsed standalone
+- id: win_chrome_history
+  name: Chrome history
+  description: Google Chrome browsing history databases.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\History
+    notes: Browser activity
+  - label: Chrome Archived History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Archived History
+    notes: Older Chromium visits
+  supporting_paths:
+  - label: Chrome History-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\History-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Chrome History-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\History-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_chrome_cookies
+  name: Chrome cookies
+  description: Google Chrome cookies database.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Cookies
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Cookies
+    notes: Browser activity
+  supporting_paths:
+  - label: Chrome Cookies-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Cookies-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Chrome Cookies-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Cookies-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_chrome_network_cookies
+  name: Chrome network cookies
+  description: Google Chrome network partition cookies.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Network Cookies
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Network\\Cookies
+    notes: Browser activity
+  supporting_paths:
+  - label: Chrome Network Cookies-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Network\\Cookies-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Chrome Network Cookies-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Network\\Cookies-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_chrome_login_data
+  name: Chrome login data
+  description: Google Chrome saved credentials.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Login Data
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Login Data
+    notes: Browser activity
+  supporting_paths:
+  - label: Chrome Login Data-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Login Data-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Chrome Login Data-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Login Data-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_chrome_media_history
+  name: Chrome media history
+  description: Google Chrome media playback history.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Media History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Media History
+    notes: Browser activity
+  supporting_paths: []
+- id: win_chrome_current_session
+  name: Chrome current session
+  description: Google Chrome current session state.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Current Session
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Current Session
+    notes: Browser activity
+  supporting_paths: []
+- id: win_chrome_last_session
+  name: Chrome last session
+  description: Google Chrome last session state.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Last Session
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Last Session
+    notes: Browser activity
+  supporting_paths: []
+- id: win_chrome_sessions_tabs
+  name: Chrome session tabs
+  description: Google Chrome saved session tabs.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Sessions Tabs
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Sessions\\Tabs_*
+    notes: Browser activity
+  supporting_paths: []
+- id: win_chrome_sessions_session
+  name: Chrome session snapshots
+  description: Google Chrome session snapshot files.
+  os: windows
+  category: browser
+  paths:
+  - label: Chrome Sessions Session
+    remote_path: C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\*\\Sessions\\Session_*
+    notes: Browser activity
+  supporting_paths: []
+- id: win_edge_history
+  name: Edge history
+  description: Microsoft Edge browsing history.
+  os: windows
+  category: browser
+  paths:
+  - label: Edge History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\History
+    notes: Browser activity
+  - label: Edge Archived History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\Archived History
+    notes: Older Chromium visits
+  supporting_paths:
+  - label: Edge History-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\History-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Edge History-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\History-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_edge_cookies
+  name: Edge cookies
+  description: Microsoft Edge cookies database.
+  os: windows
+  category: browser
+  paths:
+  - label: Edge Cookies
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\Cookies
+    notes: Browser activity
+  supporting_paths: []
+- id: win_edge_network_cookies
+  name: Edge network cookies
+  description: Microsoft Edge network cookies.
+  os: windows
+  category: browser
+  paths:
+  - label: Edge Network Cookies
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\Network\\Cookies
+    notes: Browser activity
+  supporting_paths: []
+- id: win_edge_login_data
+  name: Edge login data
+  description: Microsoft Edge saved credentials.
+  os: windows
+  category: browser
+  paths:
+  - label: Edge Login Data
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\Login Data
+    notes: Browser activity
+  supporting_paths: []
+- id: win_edge_media_history
+  name: Edge media history
+  description: Microsoft Edge media playback history.
+  os: windows
+  category: browser
+  paths:
+  - label: Edge Media History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\Media History
+    notes: Browser activity
+  supporting_paths: []
+- id: win_edge_current_session
+  name: Edge current session
+  description: Microsoft Edge current session state.
+  os: windows
+  category: browser
+  paths:
+  - label: Edge Current Session
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*\\Current Session
+    notes: Browser activity
+  supporting_paths: []
+- id: win_brave_history
+  name: Brave history
+  description: Brave browser browsing history.
+  os: windows
+  category: browser
+  paths:
+  - label: Brave History
+    remote_path: C:\\Users\\*\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\*\\History
+    notes: Browser activity
+  supporting_paths:
+  - label: Brave History-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\*\\History-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Brave History-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\*\\History-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_chromium_history
+  name: Chromium history
+  description: Chromium browser browsing history.
+  os: windows
+  category: browser
+  paths:
+  - label: Chromium History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Chromium\\User Data\\*\\History
+    notes: Browser activity
+  supporting_paths: []
+- id: win_vivaldi_history
+  name: Vivaldi history
+  description: Vivaldi browser browsing history.
+  os: windows
+  category: browser
+  paths:
+  - label: Vivaldi History
+    remote_path: C:\\Users\\*\\AppData\\Local\\Vivaldi\\User Data\\*\\History
+    notes: Browser activity
+  supporting_paths: []
+- id: win_opera_history
+  name: Opera history
+  description: Opera browser browsing history.
+  os: windows
+  category: browser
+  paths:
+  - label: Opera History
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Opera Software\\Opera Stable\\History
+    notes: Browser activity
+  supporting_paths: []
+- id: win_opera_gx_history
+  name: Opera GX history
+  description: Opera GX browser browsing history.
+  os: windows
+  category: browser
+  paths:
+  - label: Opera GX History
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Opera Software\\Opera GX Stable\\History
+    notes: Browser activity
+  supporting_paths: []
+- id: win_firefox_places
+  name: Firefox places
+  description: Firefox history and bookmarks (places.sqlite).
+  os: windows
+  category: browser
+  paths:
+  - label: Firefox places.sqlite
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\places.sqlite
+    notes: Browser activity
+  supporting_paths:
+  - label: Firefox places.sqlite-wal
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\places.sqlite-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Firefox places.sqlite-shm
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\places.sqlite-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_firefox_cookies
+  name: Firefox cookies
+  description: Firefox cookies database.
+  os: windows
+  category: browser
+  paths:
+  - label: Firefox cookies.sqlite
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\cookies.sqlite
+    notes: Browser activity
+  supporting_paths:
+  - label: Firefox cookies.sqlite-wal
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\cookies.sqlite-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Firefox cookies.sqlite-shm
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\cookies.sqlite-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: win_firefox_logins
+  name: Firefox logins
+  description: Firefox saved logins.
+  os: windows
+  category: browser
+  paths:
+  - label: Firefox logins.json
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\logins.json
+    notes: Browser activity
+  supporting_paths: []
+- id: win_firefox_sessionstore
+  name: Firefox session store
+  description: Firefox session store.
+  os: windows
+  category: browser
+  paths:
+  - label: Firefox sessionstore.jsonlz4
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\sessionstore.jsonlz4
+    notes: Browser activity
+  supporting_paths: []
+- id: win_firefox_recovery
+  name: Firefox session recovery
+  description: Firefox crash recovery session backup.
+  os: windows
+  category: browser
+  paths:
+  - label: Firefox recovery.jsonlz4
+    remote_path: C:\\Users\\*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*\\sessionstore-backups\\recovery.jsonlz4
+    notes: Browser activity
+  supporting_paths: []
+- id: win_webcache
+  name: WebCache
+  description: Legacy IE/Edge WebCache database.
+  os: windows
+  category: browser
+  paths:
+  - label: WebCache
+    remote_path: C:\\Users\\*\\AppData\\Local\\Microsoft\\Windows\\WebCache\\WebCacheV*.dat
+    notes: Legacy IE/Edge Browser activity
+  supporting_paths: []
+- id: win_activities_cache
+  name: Activities cache
+  description: Windows Connected Devices Platform activities cache.
+  os: windows
+  category: user_activity
+  paths:
+  - label: ActivitiesCache.db
+    remote_path: C:\\Users\\*\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db
+    notes: Activities cache
+  supporting_paths:
+  - label: ActivitiesCache.db-wal
+    remote_path: C:\\Users\\*\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db-wal
+    notes: Supporting file — used during Activities cache parse, not parsed standalone
+  - label: ActivitiesCache.db-shm
+    remote_path: C:\\Users\\*\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db-shm
+    notes: Supporting file — used during Activities cache parse, not parsed standalone
+- id: mac_system_log
+  name: system.log
+  description: macOS unified system log (legacy file).
+  os: macos
+  category: logs
+  paths:
+  - label: system.log
+    remote_path: /var/log/system.log
+    notes: System log
+  supporting_paths: []
+- id: mac_install_log
+  name: install.log
+  description: macOS software installation log.
+  os: macos
+  category: logs
+  paths:
+  - label: install.log
+    remote_path: /var/log/install.log
+    notes: Software installation log
+  supporting_paths: []
+- id: mac_wtmp
+  name: wtmp
+  description: macOS login history (binary utmp).
+  os: macos
+  category: user_activity
+  paths:
+  - label: wtmp
+    remote_path: /var/log/wtmp
+    notes: Login history (binary)
+  supporting_paths: []
+- id: mac_bash_history
+  name: Bash history (root)
+  description: Root user bash command history.
+  os: macos
+  category: user_activity
+  paths:
+  - label: bash_history
+    remote_path: /var/root/.bash_history
+    notes: Root bash history; user paths vary
+  supporting_paths: []
+- id: mac_zsh_history
+  name: Zsh history (root)
+  description: Root user zsh command history.
+  os: macos
+  category: user_activity
+  paths:
+  - label: zsh_history
+    remote_path: /var/root/.zsh_history
+    notes: Root zsh history; user paths vary
+  supporting_paths: []
+- id: mac_chrome_history
+  name: Chrome history
+  description: Google Chrome browsing history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome History
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/History
+    notes: Browser activity
+  - label: Chrome Archived History
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Archived History
+    notes: Older Chromium visits
+  supporting_paths:
+  - label: Chrome History-wal
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/History-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Chrome History-shm
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/History-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: mac_chrome_cookies
+  name: Chrome cookies
+  description: Google Chrome cookies (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome Cookies
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Cookies
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_chrome_network_cookies
+  name: Chrome network cookies
+  description: Google Chrome network cookies (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome Network Cookies
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Network/Cookies
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_chrome_login_data
+  name: Chrome login data
+  description: Google Chrome login data (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome Login Data
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Login Data
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_chrome_media_history
+  name: Chrome media history
+  description: Google Chrome media history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome Media History
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Media History
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_chrome_current_session
+  name: Chrome current session
+  description: Google Chrome current session (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome Current Session
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Current Session
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_chrome_sessions_tabs
+  name: Chrome session tabs
+  description: Google Chrome session tabs (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chrome Sessions Tabs
+    remote_path: /Users/*/Library/Application Support/Google/Chrome/*/Sessions/Tabs_*
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_edge_history
+  name: Edge history
+  description: Microsoft Edge browsing history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Edge History
+    remote_path: /Users/*/Library/Application Support/Microsoft Edge/*/History
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_brave_history
+  name: Brave history
+  description: Brave browsing history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Brave History
+    remote_path: /Users/*/Library/Application Support/BraveSoftware/Brave-Browser/*/History
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_chromium_history
+  name: Chromium history
+  description: Chromium browsing history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Chromium History
+    remote_path: /Users/*/Library/Application Support/Chromium/*/History
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_vivaldi_history
+  name: Vivaldi history
+  description: Vivaldi browsing history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Vivaldi History
+    remote_path: /Users/*/Library/Application Support/Vivaldi/*/History
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_opera_history
+  name: Opera history
+  description: Opera browsing history (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Opera History
+    remote_path: /Users/*/Library/Application Support/com.operasoftware.Opera/*/History
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_firefox_places
+  name: Firefox places
+  description: Firefox places.sqlite (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Firefox places.sqlite
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/places.sqlite
+    notes: Browser activity
+  supporting_paths:
+  - label: Firefox places.sqlite-wal
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/places.sqlite-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Firefox places.sqlite-shm
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/places.sqlite-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: mac_firefox_cookies
+  name: Firefox cookies
+  description: Firefox cookies (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Firefox cookies.sqlite
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/cookies.sqlite
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_firefox_logins
+  name: Firefox logins
+  description: Firefox logins (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Firefox logins.json
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/logins.json
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_firefox_sessionstore
+  name: Firefox session store
+  description: Firefox session store (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Firefox sessionstore.jsonlz4
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/sessionstore.jsonlz4
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_firefox_recovery
+  name: Firefox session recovery
+  description: Firefox recovery backup (macOS).
+  os: macos
+  category: browser
+  paths:
+  - label: Firefox recovery.jsonlz4
+    remote_path: /Users/*/Library/Application Support/Firefox/Profiles/*/sessionstore-backups/recovery.jsonlz4
+    notes: Browser activity
+  supporting_paths: []
+- id: mac_safari_history
+  name: Safari history
+  description: Safari browsing history database.
+  os: macos
+  category: browser
+  paths:
+  - label: Safari History.db
+    remote_path: /Users/*/Library/Safari/History.db
+    notes: Browser activity
+  supporting_paths:
+  - label: Safari History.db-wal
+    remote_path: /Users/*/Library/Safari/History.db-wal
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+  - label: Safari History.db-shm
+    remote_path: /Users/*/Library/Safari/History.db-shm
+    notes: Supporting file — used during browser activity parse, not parsed standalone
+- id: mac_safari_cookies
+  name: Safari cookies
+  description: Safari cookies binary store.
+  os: macos
+  category: browser
+  paths:
+  - label: Safari Cookies.binarycookies
+    remote_path: /Users/*/Library/Cookies/Cookies.binarycookies
+    notes: Browser activity
+  supporting_paths: []

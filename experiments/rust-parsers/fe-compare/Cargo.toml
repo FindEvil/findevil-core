@@ -1,0 +1,15 @@
+[package]
+name = "fe-compare"
+version = "0.1.0"
+edition = "2021"
+description = "Benchmark and fuzz-smoke fe-evtx and fe-mft"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+fe-evtx = { path = "../fe-evtx" }
+fe-mft = { path = "../fe-mft" }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+proptest = "1"

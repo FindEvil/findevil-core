@@ -1,0 +1,485 @@
+openapi: 3.0.3
+info:
+  title: Cloud-bucket intake API
+  version: 1.0.0
+  description: |
+    EDR-neutral intake: org admins configure read-only client buckets (OCI / AWS S3 / GCP),
+    analysts browse buckets and import triage archives or disk images from the Acquire wizard
+    (or scripted callers pull `manifest.json` + `.zip` archives into a chosen System).
+    Spec v3 AC 20–28 / issue #481.
+    Architecture ADR: docs/adr/0023-cloud-bucket-intake-separate-model.md.
+    Layout and least-privilege policies: docs/cloud-bucket-intake.md.
+
+    **Authentication:** JWT or session (`IsAuthenticated`). Tenant isolation per
+    spec-infrastructure-pilot-tenant-isolation.md. Mutating intake config requires staff.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: IntakeBucket
+    description: Read-only client intake bucket configuration
+  - name: IntakePull
+    description: Pull a manifest + zips into a System
+
+paths:
+  /organizations/{org_id}/intake-buckets/:
+    get:
+      tags: [IntakeBucket]
+      summary: List intake buckets for an organization
+      operationId: listOrganizationIntakeBuckets
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Intake buckets (credentials never included)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IntakeBucketRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [IntakeBucket]
+      summary: Create an intake bucket (staff)
+      description: |
+        Credentials are encrypted with integration_crypto and never returned.
+        User-supplied endpoint_url is ignored (SSRF). Connection test uses list/head only.
+      operationId: createOrganizationIntakeBucket
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntakeBucketWrite"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeBucketRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /organizations/{org_id}/intake-buckets/{bucket_id}/:
+    get:
+      tags: [IntakeBucket]
+      summary: Get one intake bucket (no credentials)
+      operationId: getOrganizationIntakeBucket
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/BucketId"
+      responses:
+        "200":
+          description: Intake bucket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeBucketRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [IntakeBucket]
+      summary: Update an intake bucket (staff)
+      operationId: patchOrganizationIntakeBucket
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/BucketId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntakeBucketWrite"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeBucketRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [IntakeBucket]
+      summary: Delete an intake bucket (staff)
+      operationId: deleteOrganizationIntakeBucket
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/BucketId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/intake-buckets/test/:
+    post:
+      tags: [IntakeBucket]
+      summary: Probe intake credentials without saving (list/head only)
+      operationId: testOrganizationIntakeBucket
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntakeBucketWrite"
+      responses:
+        "200":
+          description: Probe result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  detail:
+                    type: string
+                  error:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /organizations/{org_id}/intake-buckets/{bucket_id}/objects/:
+    get:
+      tags: [IntakeBucket]
+      summary: Browse folders and objects in an intake bucket (read-only)
+      operationId: browseOrganizationIntakeBucketObjects
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/BucketId"
+        - name: prefix
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: continuation_token
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: max_keys
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        "200":
+          description: Folder and object listing under the prefix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeBrowseResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/intake-pulls/:
+    post:
+      tags: [IntakePull]
+      summary: Start a pull into a System (selected object or manifest prefix)
+      description: |
+        Starts an intake pull for system_id + intake_bucket_id.
+        When object_key is provided (Acquire wizard flow), pulls that specific archive or disk
+        image without requiring manifest.json (verifying a sibling manifest.json opportunistically
+        if present), computes SHA-256 while streaming, and defaults defer_parsing=true so the
+        analyst can confirm host details before Parse starts.
+        When object_key is omitted (staff batch flow), lists the configured prefix, requires
+        manifest.json, verifies each .zip, and queues Parse immediately (idempotent on manifest
+        SHA-256).
+      operationId: createOrganizationIntakePull
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system_id, intake_bucket_id]
+              properties:
+                system_id:
+                  type: integer
+                intake_bucket_id:
+                  type: integer
+                object_key:
+                  type: string
+                  description: Relative key under bucket prefix for single-object Acquire pulls
+                defer_parsing:
+                  type: boolean
+                  description: Stop at Awaiting Confirmation for AcquireWizard host review
+      responses:
+        "202":
+          description: Pull queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakePullRead"
+        "200":
+          description: Idempotent remanifest — no new acquisitions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakePullRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Org storage quota exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /organizations/{org_id}/intake-pulls/{pull_id}/:
+    get:
+      tags: [IntakePull]
+      summary: Get status of a single intake pull (content-free)
+      operationId: getOrganizationIntakePull
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: pull_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Intake pull status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakePullRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    BucketId:
+      name: bucket_id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    IntakeBucketWrite:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 128
+          description: Display label (synthetic placeholders only in tests)
+        provider:
+          type: string
+          enum: [aws_s3, azure_blob, oracle_oss, gcp_gcs]
+        config:
+          type: object
+          additionalProperties: true
+          description: |
+            bucket (required for AWS/OCI/GCP), account_name + container (Azure),
+            region (required for AWS/OCI; optional/auto for GCP), namespace (OCI),
+            prefix (optional). endpoint_url is stripped server-side.
+        credentials:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            Write-only. AWS/OCI S3-compatible access key + secret; GCP HMAC
+            interoperability access_key_id + secret_access_key; Azure account_key.
+
+    IntakeBucketRead:
+      type: object
+      required: [id, provider, config, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        provider:
+          type: string
+        provider_display:
+          type: string
+        config:
+          type: object
+        verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_test_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_error:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+        read_only_note:
+          type: string
+          description: UI copy — Find Evil needs read access only
+
+    IntakeBrowseFolder:
+      type: object
+      required: [prefix, name]
+      properties:
+        prefix:
+          type: string
+        name:
+          type: string
+
+    IntakeBrowseObject:
+      type: object
+      required: [key, name, size_bytes, kind, importable, exceeds_cap, already_imported, imported_system_ids]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        size_bytes:
+          type: integer
+        last_modified:
+          type: string
+          nullable: true
+        etag:
+          type: string
+        kind:
+          type: string
+          enum: [archive, disk_image, manifest, other]
+        importable:
+          type: boolean
+        exceeds_cap:
+          type: boolean
+        already_imported:
+          type: boolean
+        imported_system_ids:
+          type: array
+          items:
+            type: integer
+
+    IntakeBrowseResponse:
+      type: object
+      required: [bucket_id, prefix, folders, objects, is_truncated, archive_max_bytes]
+      properties:
+        bucket_id:
+          type: integer
+        prefix:
+          type: string
+        folders:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntakeBrowseFolder"
+        objects:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntakeBrowseObject"
+        is_truncated:
+          type: boolean
+        next_continuation_token:
+          type: string
+          nullable: true
+        archive_max_bytes:
+          type: integer
+
+    IntakePullRead:
+      type: object
+      required: [id, status, system_id, intake_bucket_id]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [queued, running, complete, failed, idempotent]
+        system_id:
+          type: integer
+        intake_bucket_id:
+          type: integer
+        manifest_sha256:
+          type: string
+        object_sha256:
+          type: string
+        defer_parsing:
+          type: boolean
+        celery_task_id:
+          type: string
+        summary:
+          type: object
+          description: Counts, sizes, hashes only — never keys or file names
+        error:
+          type: string
+        idempotent:
+          type: boolean
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        detail:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Validation or probe failure
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Not allowed for this organization
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Organization or bucket not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

@@ -1,0 +1,35 @@
+{
+  "id": "111222333446",
+  "uuid": "aaaaaaaa-bbbb-cccc-dddd-333333333333",
+  "computerName": "WS-01",
+  "osName": "Windows 11 Pro",
+  "osType": "windows",
+  "osArch": "64 bit",
+  "osVersion": "10.0.22631",
+  "domain": "contoso",
+  "externalIp": "172.114.10.20",
+  "lastIpToMgmt": "172.16.5.10",
+  "networkInterfaceInet": ["172.16.5.10", "172.16.5.11"],
+  "networkInterfaces": [
+    {
+      "id": "nic-1",
+      "name": "Ethernet",
+      "physical": "02:00:00:00:00:01",
+      "inet": ["172.16.5.10"],
+      "inet6": ["2001:db8::10"],
+      "gatewayIp": "172.16.5.1"
+    },
+    {
+      "id": "nic-2",
+      "name": "Wi-Fi",
+      "physical": "02:00:00:00:00:02",
+      "inet": ["172.16.5.11"]
+    }
+  ],
+  "networkStatus": "connected",
+  "agentVersion": "23.4.2.12",
+  "isActive": true,
+  "isDecommissioned": false,
+  "agentStatus": "active",
+  "lastActiveDate": "2026-12-01T10:00:00Z"
+}

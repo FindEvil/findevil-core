@@ -1,0 +1,489 @@
+openapi: 3.0.3
+info:
+  title: Investigation Auto-Triage Settings API
+  version: 1.0.0
+  description: |
+    Phase 5 org-scoped auto-triage policy control plane: enablement toggle, sub-policies,
+    effective playbook pin, policy change audit, and skip event log.
+
+    Architecture: [spec-architecture-investigation-ai.md](spec-architecture-investigation-ai.md)
+    Playbooks: [spec-architecture-investigation-playbooks.md](spec-architecture-investigation-playbooks.md)
+    Playbook schema: [spec-schema-investigation-playbook.schema.json](spec-schema-investigation-playbook.schema.json)
+    Triage jobs: [spec-api-investigation-triage-jobs.openapi.yaml](spec-api-investigation-triage-jobs.openapi.yaml)
+    Status / banner: [spec-api-investigation-assistant.openapi.yaml](spec-api-investigation-assistant.openapi.yaml)
+    UI: [spec-design-investigation-auto-triage-ui.md](spec-design-investigation-auto-triage-ui.md)
+
+    **Authentication:** JWT Bearer or Django session (`IsAuthenticated`).
+
+    **Authorization:**
+    - GET settings: org members with `check_org_access`.
+    - PATCH settings: org admin or staff (align FileVault org settings pattern).
+    - GET audit / skips: org admin or staff.
+    - All endpoints also require dual Investigation AI flags (global + org) or return 403
+      `investigation_ai_disabled` for mutation; GET settings MAY return disabled state with
+      flags off for transparency.
+
+    **Fail closed:** Missing or corrupt policy row MUST behave as `ai_auto_triage_enabled=false`.
+
+    **Hint ≠ authz:** `organization_id` in bodies is never trusted for authorization.
+
+    **Defaults (new org):** `ai_auto_triage_enabled=false`, all sub-policies false, platform default playbook pin.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: InvestigationAutoTriageSettings
+    description: Org auto-triage policy
+  - name: InvestigationAutoTriageAudit
+    description: Policy change and skip audit
+
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+
+paths:
+  /organizations/{org_id}/investigation-ai/auto-triage-settings/:
+    get:
+      tags: [InvestigationAutoTriageSettings]
+      summary: Get auto-triage policy and effective playbook pin
+      operationId: getInvestigationAutoTriageSettings
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Current policy for the organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoTriageSettings"
+              examples:
+                default_off:
+                  value:
+                    organization_id: 6
+                    ai_auto_triage_enabled: false
+                    auto_case_on_high_severity: false
+                    auto_notes_enabled: false
+                    auto_disposition_labels_enabled: false
+                    effective_playbook_id: platform-dfir-hunt
+                    effective_playbook_version: "1.0.0"
+                    org_playbook_override: null
+                    last_auto_triage_job_id: null
+                    last_auto_triage_at: null
+                    last_skip_reason: null
+                    last_skip_at: null
+                    updated_at: "2026-07-19T12:00:00Z"
+                    updated_by: null
+                enabled:
+                  value:
+                    organization_id: 6
+                    ai_auto_triage_enabled: true
+                    auto_case_on_high_severity: false
+                    auto_notes_enabled: false
+                    auto_disposition_labels_enabled: false
+                    effective_playbook_id: platform-dfir-hunt
+                    effective_playbook_version: "1.0.0"
+                    org_playbook_override: null
+                    last_auto_triage_job_id: job_01hauto
+                    last_auto_triage_at: "2026-07-19T11:30:00Z"
+                    last_skip_reason: null
+                    last_skip_at: null
+                    updated_at: "2026-07-19T10:00:00Z"
+                    updated_by: 42
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [InvestigationAutoTriageSettings]
+      summary: Update auto-triage policy (org admin or staff)
+      description: |
+        Partial update. Each change MUST append a policy audit row (old→new).
+        Enabling auto-triage requires dual Investigation AI flags and a valid effective playbook.
+      operationId: patchInvestigationAutoTriageSettings
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoTriageSettingsPatch"
+            examples:
+              enable:
+                value:
+                  ai_auto_triage_enabled: true
+              enable_case_policy:
+                value:
+                  auto_case_on_high_severity: true
+      responses:
+        "200":
+          description: Updated policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoTriageSettings"
+        "400":
+          description: Invalid policy combination or unknown playbook
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid_policy:
+                  value:
+                    code: invalid_policy
+                    detail: Cannot enable auto_case_on_high_severity when Investigation Cases are disabled.
+                playbook_not_found:
+                  value:
+                    code: playbook_not_found
+                    detail: Requested org playbook override version does not exist.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-ai/auto-triage-settings/audit/:
+    get:
+      tags: [InvestigationAutoTriageAudit]
+      summary: List policy change audit entries
+      operationId: listInvestigationAutoTriagePolicyAudit
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated audit log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoTriagePolicyAuditListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/investigation-ai/auto-triage-skips/:
+    get:
+      tags: [InvestigationAutoTriageAudit]
+      summary: List auto-triage skip events (org admin or staff)
+      description: |
+        Tenant-scoped skip log for operational visibility. Does not leak other orgs.
+      operationId: listInvestigationAutoTriageSkips
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: skip_reason
+          in: query
+          schema:
+            $ref: "#/components/schemas/AutoTriageSkipReason"
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter skips at or after this timestamp (UTC)
+      responses:
+        "200":
+          description: Paginated skip events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoTriageSkipListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Not authorized for this org or action
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            forbidden:
+              value:
+                code: forbidden
+                detail: You do not have permission to change auto-triage settings.
+            ai_disabled:
+              value:
+                code: investigation_ai_disabled
+                detail: Investigation AI is not enabled for this organization.
+    NotFound:
+      description: Organization not found (or cross-org hidden)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+
+    AutoTriageSkipReason:
+      type: string
+      enum:
+        - policy_off
+        - flags_disabled
+        - quota_exceeded
+        - concurrency_active
+        - inference_unavailable
+        - playbook_invalid
+        - debounce_coalesced
+        - idempotent_replay
+        - internal_error
+
+    OrgPlaybookOverride:
+      type: object
+      nullable: true
+      description: Staff-only org playbook pin; null when using platform default
+      properties:
+        playbook_id:
+          type: string
+        playbook_version:
+          type: string
+        set_by:
+          type: integer
+          description: Staff user id who set override
+        set_at:
+          type: string
+          format: date-time
+
+    AutoTriageSettings:
+      type: object
+      required:
+        - organization_id
+        - ai_auto_triage_enabled
+        - auto_case_on_high_severity
+        - auto_notes_enabled
+        - auto_disposition_labels_enabled
+        - effective_playbook_id
+        - effective_playbook_version
+        - org_playbook_override
+        - last_auto_triage_job_id
+        - last_auto_triage_at
+        - last_skip_reason
+        - last_skip_at
+        - updated_at
+        - updated_by
+      properties:
+        organization_id:
+          type: integer
+        ai_auto_triage_enabled:
+          type: boolean
+          default: false
+          description: |
+            v1 UI toggle. When true, internal hook semantics are after_detections + platform playbook.
+        auto_case_on_high_severity:
+          type: boolean
+          default: false
+        auto_notes_enabled:
+          type: boolean
+          default: false
+        auto_disposition_labels_enabled:
+          type: boolean
+          default: false
+        effective_playbook_id:
+          type: string
+          readOnly: true
+        effective_playbook_version:
+          type: string
+          readOnly: true
+        org_playbook_override:
+          $ref: "#/components/schemas/OrgPlaybookOverride"
+        last_auto_triage_job_id:
+          type: string
+          nullable: true
+          readOnly: true
+        last_auto_triage_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        last_skip_reason:
+          $ref: "#/components/schemas/AutoTriageSkipReason"
+        last_skip_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: integer
+          nullable: true
+          description: Last human who PATCHed settings; null if never updated
+
+    AutoTriageSettingsPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        ai_auto_triage_enabled:
+          type: boolean
+        auto_case_on_high_severity:
+          type: boolean
+        auto_notes_enabled:
+          type: boolean
+        auto_disposition_labels_enabled:
+          type: boolean
+        org_playbook_override:
+          type: object
+          nullable: true
+          description: Staff only. Set null to clear override and use platform default.
+          properties:
+            playbook_id:
+              type: string
+            playbook_version:
+              type: string
+          required: [playbook_id, playbook_version]
+
+    AutoTriagePolicyAuditEntry:
+      type: object
+      required:
+        - id
+        - organization_id
+        - changed_at
+        - changed_by
+        - field
+        - old_value
+        - new_value
+      properties:
+        id:
+          type: string
+        organization_id:
+          type: integer
+        changed_at:
+          type: string
+          format: date-time
+        changed_by:
+          type: integer
+        field:
+          type: string
+          description: Setting field name that changed
+        old_value:
+          description: JSON-serializable prior value
+        new_value:
+          description: JSON-serializable new value
+
+    AutoTriagePolicyAuditListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoTriagePolicyAuditEntry"
+
+    AutoTriageSkipEvent:
+      type: object
+      required:
+        - id
+        - organization_id
+        - skip_reason
+        - skipped_at
+      properties:
+        id:
+          type: string
+        organization_id:
+          type: integer
+        skip_reason:
+          $ref: "#/components/schemas/AutoTriageSkipReason"
+        skipped_at:
+          type: string
+          format: date-time
+        detection_run_id:
+          type: string
+          nullable: true
+        debounce_batch_id:
+          type: string
+          nullable: true
+        idempotency_key:
+          type: string
+          nullable: true
+          description: Hash key that would have been used if enqueue proceeded
+        detail:
+          type: string
+          nullable: true
+          maxLength: 2000
+
+    AutoTriageSkipListResponse:
+      type: object
+      required: [page, page_size, total, results]
+      properties:
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoTriageSkipEvent"

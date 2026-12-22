@@ -1,0 +1,7 @@
+{
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "evtx",
+  "metadata": {"event_code": "4104"},
+  "search_blob": "EncodedCommand -e JABzAD0ATgBlAHcALQBPAGoA"
+}

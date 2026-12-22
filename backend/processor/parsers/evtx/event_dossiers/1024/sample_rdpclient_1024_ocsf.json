@@ -1,0 +1,82 @@
+{
+  "class_uid": 4005,
+  "type_uid": 400501,
+  "activity_id": 1,
+  "category_uid": 4,
+  "severity_id": 1,
+  "device": {
+    "name": "WS-01.contoso.com",
+    "type_id": 0,
+    "hostname": "WS-01",
+    "domain": "contoso.com",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Microsoft-Windows-TerminalServices-RDPClient/Operational",
+    "event_id": 1024,
+    "time_status": "ok",
+    "is_rdp": true,
+    "rdp_role": "client",
+    "evtx_event_data": {
+      "Name": "Server Name",
+      "Value": "10.0.0.22",
+      "CustomLevel": "Info"
+    },
+    "rdp_server": "10.0.0.22",
+    "evtx_system": {
+      "channel": "Microsoft-Windows-TerminalServices-RDPClient/Operational",
+      "computer": "WS-01.contoso.com",
+      "event_id": 1024,
+      "version": 0,
+      "level": 4,
+      "task": 101,
+      "opcode": 10,
+      "keywords": "0x4000000000000000",
+      "provider_name": "Microsoft-Windows-TerminalServices-RDPClient",
+      "event_record_id": 1369,
+      "correlation_activity_id": "{11111111-2222-3333-4444-555555555555}",
+      "system_time": "2024-11-08T16:36:12.899659Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "1024",
+    "log_name": "Microsoft-Windows-TerminalServices-RDPClient/Operational",
+    "log_source": "Microsoft-Windows-EVTX/Microsoft-Windows-TerminalServices-RDPClient/Operational",
+    "log_provider": "Microsoft-Windows-TerminalServices-RDPClient",
+    "original_event_uid": "1369",
+    "original_time": "2024-11-08T16:36:12.899659Z",
+    "correlation_uid": "{11111111-2222-3333-4444-555555555555}",
+    "log_format": "json",
+    "sequence": 1369
+  },
+  "time": 1731083772899,
+  "actor": {
+    "user": {
+      "uid": "S-1-5-21-111-222-333-1001",
+      "type_id": 1,
+      "type": "User"
+    }
+  },
+  "src_endpoint": {
+    "name": "WS-01.contoso.com",
+    "hostname": "WS-01"
+  },
+  "dst_endpoint": {
+    "ip": "10.0.0.22",
+    "name": "10.0.0.22"
+  },
+  "message": "RDP client connecting from WS-01 to 10.0.0.22"
+}

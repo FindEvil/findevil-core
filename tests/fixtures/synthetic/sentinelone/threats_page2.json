@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": "9001003003",
+      "agentDetectionInfo": {
+        "agentId": "999888777666",
+        "agentUuid": "aaaaaaaa-bbbb-cccc-dddd-999999999999",
+        "name": "UNKNOWN-HOST",
+        "osType": "windows"
+      },
+      "threatInfo": {
+        "threatName": "Win.Trojan.Orphan",
+        "classification": "Malware",
+        "confidenceLevel": "high",
+        "identifiedAt": "2025-12-01T12:00:00Z",
+        "createdAt": "2025-12-01T12:00:00Z",
+        "updatedAt": "2025-12-01T12:00:00Z",
+        "filePath": "C:\\Windows\\Temp\\orphan.exe",
+        "sha1": "dddddddddddddddddddddddddddddddddddddddd",
+        "sha256": "",
+        "mitigationStatus": "not_mitigated",
+        "analystVerdict": "undefined",
+        "incidentStatus": "unresolved"
+      }
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "totalItems": 3
+  }
+}

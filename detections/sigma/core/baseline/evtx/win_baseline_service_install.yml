@@ -1,0 +1,26 @@
+title: Baseline Hunt — Windows service install (7045/4697)
+id: e25934ef-c3e2-5a44-979c-b26b27e5733d
+status: stable
+description: >
+  Service creation events for persistence triage. Vendor noise filtered downstream
+  via hit_is_actionable. HM-2b baseline.family.persistence_services.
+author: FindEvil
+date: 2026/12/22
+logsource:
+  product: windows
+  category: evtx
+tags:
+  - attack.persistence
+  - attack.t1543.003
+  - baseline.family.persistence_services
+detection:
+  selection:
+    metadata.event_code:
+      - "7045"
+      - "4697"
+      - 7045
+      - 4697
+  condition: selection
+falsepositives:
+  - Vendor updater services (filtered in triage packaging)
+level: medium

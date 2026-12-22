@@ -1,0 +1,62 @@
+{
+  "class_uid": 4001,
+  "type_uid": 400199,
+  "activity_id": 99,
+  "category_uid": 4,
+  "severity_id": 1,
+  "device": {
+    "name": "WS-01.contoso.com",
+    "type_id": 0,
+    "hostname": "WS-01",
+    "domain": "contoso.com",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Security",
+    "event_id": 4947,
+    "time_status": "ok",
+    "is_rdp": false,
+    "evtx_event_data": {
+      "ProfileChanged": "Private",
+      "RuleId": "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}",
+      "RuleName": "ExampleRMM"
+    },
+    "firewall_change_activity": "update",
+    "firewall_rule_id": "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}",
+    "firewall_rule_name": "ExampleRMM",
+    "firewall_profile": "Private",
+    "evtx_system": {
+      "channel": "Security",
+      "computer": "WS-01.contoso.com",
+      "event_id": 4947,
+      "provider_name": "Microsoft-Windows-Security-Auditing",
+      "event_record_id": 2202,
+      "system_time": "2024-11-08T16:41:00.000000Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "4947",
+    "log_name": "Security",
+    "log_source": "Microsoft-Windows-EVTX/Security",
+    "log_provider": "Microsoft-Windows-Security-Auditing",
+    "original_event_uid": "2202",
+    "original_time": "2024-11-08T16:41:00.000000Z",
+    "log_format": "json",
+    "sequence": 2202
+  },
+  "time": 1731084060000,
+  "message": "Windows Firewall rule modified: ExampleRMM"
+}

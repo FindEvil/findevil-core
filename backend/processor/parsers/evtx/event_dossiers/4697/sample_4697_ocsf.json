@@ -1,0 +1,78 @@
+{
+  "class_uid": 201004,
+  "type_uid": 20100401,
+  "activity_id": 1,
+  "category_uid": 1,
+  "severity_id": 1,
+  "device": {
+    "name": "HOST01.example.local",
+    "type_id": 0,
+    "hostname": "HOST01",
+    "domain": "example.local",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Security",
+    "event_id": 4697,
+    "time_status": "ok",
+    "is_rdp": false,
+    "evtx_event_data": {
+      "SubjectUserName": "admin",
+      "SubjectDomainName": "EXAMPLE",
+      "ServiceName": "BadSvc",
+      "ServiceFileName": "C:\\temp\\evil.exe"
+    },
+    "evtx_system": {
+      "channel": "Security",
+      "computer": "HOST01.example.local",
+      "event_id": 4697,
+      "provider_name": "Microsoft-Windows-Security-Auditing",
+      "event_record_id": 104,
+      "system_time": "2024-11-08T16:36:12.899659Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "4697",
+    "log_name": "Security",
+    "log_source": "Microsoft-Windows-EVTX/Security",
+    "log_provider": "Microsoft-Windows-Security-Auditing",
+    "original_event_uid": "104",
+    "original_time": "2024-11-08T16:36:12.899659Z",
+    "log_format": "json",
+    "sequence": 104
+  },
+  "time": 1731083772899,
+  "actor": {
+    "user": {
+      "name": "admin",
+      "domain": "example",
+      "type_id": 1,
+      "type": "User"
+    }
+  },
+  "win_service": {
+    "name": "BadSvc",
+    "cmd_line": "C:\\temp\\evil.exe"
+  },
+  "SubjectDomainName": "EXAMPLE",
+  "SubjectUserName": "admin",
+  "user": {
+    "name": "admin",
+    "domain": "EXAMPLE",
+    "type_id": 1,
+    "type": "User"
+  }
+}

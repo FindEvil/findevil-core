@@ -1,0 +1,7 @@
+name: SRUM
+description: Windows System Resource Usage Monitor database (SRUDB.dat)
+scan_type: REGEX
+pattern: (?i)SRUDB\.dat
+file_type: SRUM
+parser: srum2es
+parser_params: '{input_file} {output_file}'

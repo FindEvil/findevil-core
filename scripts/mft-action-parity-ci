@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# CI entrypoint for MFT action-stream parity (#350 / #352).
+#
+# Intended to run inside the backend / testbed image (has fe-mft + Django).
+# Fails hard when the binary is missing (MFT_PARITY_REQUIRED=1).
+# Suite compares CSV → Python vs Rust ocsf-bulk (and stream threads 1 vs 4).
+#
+#   ./scripts/mft-action-parity-ci
+#   ./scripts/mft-action-parity-ci --work-dir /tmp/mft-action-parity
+#
+# Public e2e $MFT + synthetic #339 fixtures + #348 fixtures + fuzz corpus.
+# Placeholders only (contoso / WS-01). No client data.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+_LEGACY_ENV_PREFIX="SPY""RO_"
+_fe_env_default() {
+  local fe_key="$1"
+  local default_val="${2:-}"
+  local suffix="${fe_key#FE_}"
+  local legacy_key="${_LEGACY_ENV_PREFIX}${suffix}"
+  if [[ -n "${!fe_key:-}" ]]; then
+    printf '%s' "${!fe_key}"
+  elif [[ -n "${!legacy_key:-}" ]]; then
+    printf '%s' "${!legacy_key}"
+  else
+    printf '%s' "$default_val"
+  fi
+}
+
+export MFT_PARITY_REQUIRED="${MFT_PARITY_REQUIRED:-1}"
+# Prefer FE_REPO_ROOT; honor legacy env alias when FE_ is unset.
+export FE_REPO_ROOT="$(_fe_env_default FE_REPO_ROOT "$ROOT")"
+export PYTHONPATH="${ROOT}/backend${PYTHONPATH:+:${PYTHONPATH}}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-file_processor.settings}"
+export DJANGO_USE_SQLITE_TESTS="${DJANGO_USE_SQLITE_TESTS:-1}"
+export DJANGO_SECRET_KEY="${DJANGO_SECRET_KEY:-mft-action-parity-ci}"
+
+WORK_DIR=""
+EXTRA=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --work-dir)
+      shift
+      WORK_DIR="${1:-}"
+      shift || true
+      ;;
+    *)
+      EXTRA+=("$1")
+      shift
+      ;;
+  esac
+done
+
+ARGS=(--suite --json-only)
+if [[ -n "$WORK_DIR" ]]; then
+  mkdir -p "$WORK_DIR"
+  ARGS+=(--work-dir "$WORK_DIR")
+fi
+ARGS+=("${EXTRA[@]+"${EXTRA[@]}"}")
+
+if [[ -f "$ROOT/backend/manage.py" ]]; then
+  cd "$ROOT/backend"
+  exec python3 manage.py mft_action_parity "${ARGS[@]}"
+fi
+
+cd "$ROOT/backend"
+exec python3 -m processor.testbed.mft_action_parity "${ARGS[@]}"

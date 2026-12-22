@@ -1,0 +1,54 @@
+{
+  "class_uid": 1007,
+  "type_uid": 100701,
+  "activity_id": 1,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1704192686000,
+  "process": {
+    "name": "NOTEPAD.EXE"
+  },
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "unmapped": {
+    "prefetch_hash": "ABCD1234",
+    "run_count": "5",
+    "version": "Windows 10/Windows 11",
+    "loaded_dll_count": 10,
+    "loaded_dlls": [
+      "C:\\Windows\\System32\\kernel32.dll"
+    ],
+    "file_metrics_count": 20,
+    "file_metrics": [
+      {
+        "filename": "C:\\Windows\\notepad.exe",
+        "file_reference": "N/A",
+        "flags": "N/A"
+      }
+    ],
+    "total_block_count": "N/A",
+    "directories": {
+      "count": 3,
+      "paths": [
+        "C:\\Windows\\System32"
+      ]
+    },
+    "source_file": "/path/to/NOTEPAD.EXE-ABCD1234.pf"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Prefetch Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ]
+  },
+  "@timestamp": "2024-01-02T10:51:26.000Z",
+  "type": "prefetch",
+  "case_name": "demo_case",
+  "system_name": "demo_system"
+}

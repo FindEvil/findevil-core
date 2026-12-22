@@ -1,0 +1,40 @@
+# Pre-commit hooks for style and quick frontend checks.
+# Install once:  pip install -r requirements-dev.txt && pre-commit install
+# Agents must still run `make check` (or ./scripts/check) before every push —
+# hooks only see staged files and do not replace the full pre-push gate.
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^backend/
+      - id: ruff-format
+        files: ^backend/
+
+  - repo: local
+    hooks:
+      - id: no-client-evidence
+        name: no client evidence / oversized blobs
+        entry: python3 scripts/check_no_client_evidence.py
+        language: system
+        pass_filenames: false
+      - id: frontend-eslint
+        name: frontend eslint
+        entry: bash -c 'cd frontend/findevilanalyzer && npm run lint'
+        language: system
+        files: ^frontend/findevilanalyzer/
+        pass_filenames: false
+      - id: frontend-typecheck
+        name: frontend typecheck
+        entry: bash -c 'cd frontend/findevilanalyzer && npx tsc --noEmit'
+        language: system
+        files: ^frontend/findevilanalyzer/.*\.(ts|tsx|js|jsx|mjs|cjs)$
+        pass_filenames: false
+      - id: frontend-unit
+        name: frontend unit tests
+        entry: bash -c 'cd frontend/findevilanalyzer && npm run test'
+        language: system
+        files: ^frontend/findevilanalyzer/
+        pass_filenames: false

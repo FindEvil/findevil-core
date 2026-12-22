@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "id": "act-9001003001-0",
+      "primaryDescription": "Threat detected on WS-01",
+      "data": {}
+    }
+  ],
+  "pagination": {
+    "nextCursor": null,
+    "totalItems": 1
+  }
+}

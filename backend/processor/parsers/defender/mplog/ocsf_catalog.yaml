@@ -1,0 +1,181 @@
+artifact_type: mplog
+title: Microsoft Defender MPLog
+ocsf_version: "1.7.0"
+documentation_md: OCSF_SCHEMA.md
+notes: >
+  Dual-class emitter. Detection/ResourceScan/MiniFilterBlocked map to Detection Finding
+  (2004). CommandLine/EstimatedImpact/BMTelemetry map to Process Activity (1007).
+  Uploader type literal is defender.
+classes:
+  - class_uid: 2004
+    name: Detection Finding
+    category_uid: 2
+    schema_url: https://schema.ocsf.io/1.7.0/classes/detection_finding
+    description: Defender malware detections and related findings
+  - class_uid: 1007
+    name: Process Activity
+    category_uid: 1
+    schema_url: https://schema.ocsf.io/1.7.0/classes/process_activity
+    description: Command-line and process telemetry from MPLog
+activity_mappings:
+  - source: Detection / ResourceScan / MiniFilterBlocked
+    activity_id: 1
+    meaning: Create
+    applies_to_class_uids: [2004]
+  - source: Service / Version / ExclusionList / other informational
+    activity_id: 99
+    meaning: Other
+    applies_to_class_uids: [2004]
+  - source: CommandLine / EstimatedImpact / BMTelemetry
+    activity_id: 1
+    meaning: Launch
+    applies_to_class_uids: [1007]
+objects:
+  - name: finding_info
+    applies_to_class_uids: [2004]
+    fields:
+      - path: uid
+        type: string
+        description: Finding UID
+        required: true
+      - path: title
+        type: string
+        description: Detection title / signature
+        required: true
+      - path: desc
+        type: string
+        description: Finding description
+        required: false
+  - name: file
+    applies_to_class_uids: [2004]
+    fields:
+      - path: path
+        type: string
+        description: Detected file path
+        required: false
+      - path: name
+        type: string
+        description: Detected file name
+        required: false
+      - path: type_id
+        type: integer
+        description: File type id
+        required: false
+  - name: process
+    fields:
+      - path: name
+        type: string
+        description: Process name
+        required: false
+      - path: pid
+        type: string_or_integer
+        description: Process id
+        required: false
+      - path: command_line
+        type: string
+        description: Command line
+        required: false
+        applies_to_class_uids: [1007]
+      - path: created_time
+        type: integer
+        description: Process create time (Unix ms)
+        required: false
+        applies_to_class_uids: [2004]
+  - name: device
+    fields:
+      - path: name
+        type: string
+        description: Device name
+        required: true
+      - path: type_id
+        type: integer
+        description: Device type (0 = Unknown)
+        required: true
+  - name: malware
+    applies_to_class_uids: [2004]
+    fields:
+      - path: name
+        type: string
+        description: Malware name
+        required: false
+unmapped:
+  - path: event_type
+    type: string
+    description: MPLog event type
+    required: true
+  - path: log_type
+    type: string
+    description: Log subtype
+    required: true
+  - path: artifact_type
+    type: string
+    description: Literal mplog
+    required: true
+  - path: av_signature
+    type: string
+    description: AV signature name
+    required: false
+    applies_to_class_uids: [2004]
+  - path: detection_type
+    type: string
+    description: Detection resource type
+    required: false
+    applies_to_class_uids: [2004]
+  - path: detection_category
+    type: string
+    description: Detection category
+    required: false
+    applies_to_class_uids: [2004]
+  - path: file_path
+    type: string
+    description: File path from detection
+    required: false
+  - path: engine
+    type: string
+    description: Engine label for process events
+    required: false
+    applies_to_class_uids: [1007]
+  - path: executable
+    type: string
+    description: Executable name
+    required: false
+    applies_to_class_uids: [1007]
+  - path: full_command
+    type: string
+    description: Full command line
+    required: false
+    applies_to_class_uids: [1007]
+  - path: cmdline
+    type: string
+    description: Alternate cmdline field
+    required: false
+  - path: process_info
+    type: object
+    description: Structured process info blob
+    required: false
+uploader_fields:
+  - path: "@timestamp"
+    type: string
+    description: ISO 8601 derived from time
+    required: true
+  - path: type
+    type: string
+    description: Artifact type literal defender
+    required: true
+  - path: case_name
+    type: string
+    description: Case identifier
+    required: false
+  - path: system_name
+    type: string
+    description: System identifier
+    required: false
+examples:
+  - samples/sample_mplog_detection_ocsf.json
+  - samples/sample_mplog_process_ocsf.json
+dynamic_key_patterns:
+  - "^unmapped\\.[A-Za-z0-9_]+$"
+  - "^malware(\\..+)?$"
+  - "^resources(\\..+)?$"
+  - "^observables(\\..+)?$"
+  - "^evidences(\\..+)?$"

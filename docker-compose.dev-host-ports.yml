@@ -1,0 +1,19 @@
+# Merge with the base file for local dev when you need host access to Redis / Elasticsearch
+# (browser / curl on localhost). Not used for OCI prod + Tunnel (no host bindings).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev-host-ports.yml --profile dev up --build
+#
+# Or set in .env: COMPOSE_FILE=docker-compose.yml:docker-compose.dev-host-ports.yml
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+
+  elasticsearch:
+    ports:
+      - "127.0.0.1:${ELASTICSEARCH_HOST_PORT:-9200}:9200"

@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: System Windows Firewall Rules API
+  version: 1.0.0
+  description: |
+    System-scoped inventory of local Windows Firewall (WFAS) rules from indexed
+    SYSTEM hive `FirewallRules` registry values, plus recent Security EVTX
+    policy-change events (4946–4958 family).
+
+    Architecture: [spec-architecture-windows-firewall-rules.md](spec-architecture-windows-firewall-rules.md)
+
+    **Authentication:** JWT or session (`IsAuthenticated`). Object-level authorization
+    matches other `/api/systems/{system_id}/…` routes.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: SystemFirewall
+    description: Per-system firewall rule inventory and recent policy changes
+
+paths:
+  /systems/{system_id}/firewall-rules/:
+    get:
+      tags: [SystemFirewall]
+      summary: List firewall rules and recent policy changes for a system
+      operationId: getSystemFirewallRules
+      parameters:
+        - $ref: "#/components/parameters/SystemId"
+      responses:
+        "200":
+          description: Firewall profiles, rules, and recent changes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemFirewallRulesResponse"
+              examples:
+                sample:
+                  value:
+                    profiles:
+                      - name: Domain
+                        enabled: true
+                        default_inbound: Block
+                        default_outbound: Allow
+                      - name: Private
+                        enabled: true
+                        default_inbound: Block
+                        default_outbound: Allow
+                      - name: Public
+                        enabled: true
+                        default_inbound: Block
+                        default_outbound: Allow
+                    rules:
+                      - rule_id: "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"
+                        version: "v2.29"
+                        action: Allow
+                        active: true
+                        direction: In
+                        protocol: 17
+                        protocol_name: UDP
+                        profile: Private
+                        app: "C:\\ProgramData\\ExampleRMM\\agent.exe"
+                        service: null
+                        name: ExampleRMM
+                        desc: null
+                        lport: null
+                        rport: null
+                        local_addrs: []
+                        remote_addrs: []
+                        key_path: "ControlSet001\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules"
+                        value_name: "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"
+                        "@timestamp": "2024-11-08T16:36:12.899659Z"
+                        control_set: ControlSet001
+                    recent_changes:
+                      - time: "2024-11-08T16:40:00.000Z"
+                        event_id: 4946
+                        activity: create
+                        rule_id: "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"
+                        rule_name: ExampleRMM
+                        profile: Private
+                        actor: "contoso\\alice"
+                        summary: "Windows Firewall rule added"
+                    meta:
+                      total: 1
+                      active_count: 1
+                      allow_in_count: 1
+                      changes_count: 1
+                      truncated: false
+                      sources: ["registry", "evtx"]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    SystemId:
+      name: system_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Django System primary key
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Authenticated but not allowed for this system
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: System not found or not visible
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+
+    FirewallProfileStatus:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          enum: [Domain, Private, Public]
+        enabled:
+          type: boolean
+          nullable: true
+        default_inbound:
+          type: string
+          nullable: true
+          description: Allow or Block when known
+        default_outbound:
+          type: string
+          nullable: true
+
+    FirewallRule:
+      type: object
+      required: [rule_id, key_path, value_name]
+      properties:
+        rule_id:
+          type: string
+          description: Registry value name (usually braced GUID)
+        version:
+          type: string
+          nullable: true
+        action:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+          nullable: true
+        direction:
+          type: string
+          nullable: true
+          description: In or Out
+        protocol:
+          type: integer
+          nullable: true
+        protocol_name:
+          type: string
+          nullable: true
+        profile:
+          type: string
+          nullable: true
+        app:
+          type: string
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        desc:
+          type: string
+          nullable: true
+        lport:
+          type: string
+          nullable: true
+        rport:
+          type: string
+          nullable: true
+        local_addrs:
+          type: array
+          items:
+            type: string
+        remote_addrs:
+          type: array
+          items:
+            type: string
+        key_path:
+          type: string
+        value_name:
+          type: string
+        "@timestamp":
+          type: string
+          format: date-time
+          nullable: true
+        control_set:
+          type: string
+          nullable: true
+
+    FirewallRecentChange:
+      type: object
+      required: [time, event_id, activity]
+      properties:
+        time:
+          type: string
+          format: date-time
+        event_id:
+          type: integer
+        activity:
+          type: string
+          description: create | update | delete | other
+        rule_id:
+          type: string
+          nullable: true
+        rule_name:
+          type: string
+          nullable: true
+        profile:
+          type: string
+          nullable: true
+        actor:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+
+    SystemFirewallRulesMeta:
+      type: object
+      required: [total, active_count, allow_in_count, changes_count, truncated, sources]
+      properties:
+        total:
+          type: integer
+        active_count:
+          type: integer
+        allow_in_count:
+          type: integer
+        changes_count:
+          type: integer
+        truncated:
+          type: boolean
+        sources:
+          type: array
+          items:
+            type: string
+            enum: [registry, evtx]
+
+    SystemFirewallRulesResponse:
+      type: object
+      required: [profiles, rules, recent_changes, meta]
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/FirewallProfileStatus"
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/FirewallRule"
+        recent_changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/FirewallRecentChange"
+        meta:
+          $ref: "#/components/schemas/SystemFirewallRulesMeta"

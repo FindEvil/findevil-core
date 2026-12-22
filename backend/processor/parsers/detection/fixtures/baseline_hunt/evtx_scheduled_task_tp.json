@@ -1,0 +1,7 @@
+{
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "evtx",
+  "metadata": {"event_code": "4698"},
+  "search_blob": "A scheduled task was created Task Name: ContosoUpdate"
+}

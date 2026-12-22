@@ -1,0 +1,40 @@
+{
+  "Event": {
+    "System": {
+      "Channel": "Microsoft-Windows-TerminalServices-RDPClient/Operational",
+      "Computer": "WS-01.contoso.com",
+      "EventID": 1024,
+      "EventRecordID": 1369,
+      "Version": 0,
+      "Level": 4,
+      "Task": 101,
+      "Opcode": 10,
+      "Keywords": "0x4000000000000000",
+      "Provider": {
+        "#attributes": {
+          "Name": "Microsoft-Windows-TerminalServices-RDPClient"
+        }
+      },
+      "Security": {
+        "#attributes": {
+          "UserID": "S-1-5-21-111-222-333-1001"
+        }
+      },
+      "TimeCreated": {
+        "#attributes": {
+          "SystemTime": "2024-11-08T16:36:12.899659Z"
+        }
+      },
+      "Correlation": {
+        "#attributes": {
+          "ActivityID": "{11111111-2222-3333-4444-555555555555}"
+        }
+      }
+    },
+    "EventData": {
+      "Name": "Server Name",
+      "Value": "10.0.0.22",
+      "CustomLevel": "Info"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": 4030010,
+      "detail": "User must be explicitly allowed to access remote scripts",
+      "title": "Forbidden"
+    }
+  ]
+}

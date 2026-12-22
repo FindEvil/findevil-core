@@ -1,0 +1,69 @@
+{
+  "class_uid": 1001,
+  "type_uid": 100114,
+  "activity_id": 14,
+  "category_uid": 1,
+  "severity_id": 1,
+  "time": 1704192686000,
+  "device": {
+    "name": "unknown",
+    "type_id": 0
+  },
+  "file": {
+    "name": "budget.xlsx",
+    "path": "C:/Users/alice/Documents/budget.xlsx",
+    "type_id": 1,
+    "size": 24576,
+    "ext": "xlsx",
+    "created_time": 1704100000000,
+    "modified_time": 1704192000000,
+    "accessed_time": 1704192686000
+  },
+  "actor": {
+    "user": {
+      "name": "alice"
+    }
+  },
+  "unmapped": {
+    "app_id": "1b4dd67f29cb1962",
+    "app_name": "Windows Explorer Pinned and Recent.",
+    "jumplist_type": "custom",
+    "category": "Recent projects",
+    "category_type": 0,
+    "entry_number": 0,
+    "access_count": null,
+    "pinned": null,
+    "link_flags_raw": 524443,
+    "link_flags": {
+      "has_id_list": true,
+      "has_link_info": true,
+      "has_name": false,
+      "has_relative_path": true,
+      "has_working_dir": true,
+      "has_arguments": false,
+      "has_icon_location": false,
+      "is_unicode": true
+    },
+    "working_directory": "C:\\Users\\alice\\Documents",
+    "relative_path": "..\\Documents\\budget.xlsx",
+    "local_base_path": "C:\\Users\\alice\\Documents\\budget.xlsx",
+    "mft_entry": 12345,
+    "mft_sequence": 2,
+    "mft_reference": "12345-2",
+    "source_path": "C:/Users/alice/AppData/Roaming/Microsoft/Windows/Recent/CustomDestinations/1b4dd67f29cb1962.customDestinations-ms",
+    "content_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "timestamp_source": "header_access"
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil Jump List Parser",
+      "version": "1.0"
+    },
+    "profiles": ["host"]
+  },
+  "@timestamp": "2024-01-02T12:11:26+00:00",
+  "type": "jumplist",
+  "case_name": "Acme",
+  "system_name": "WS-01"
+}

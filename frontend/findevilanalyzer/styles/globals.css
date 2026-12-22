@@ -1,0 +1,516 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /*
+   * App-wide slim scrollbar (#574 / #579).
+   * Firefox + WebKit/Chromium. Thumb uses muted-foreground; track transparent.
+   * Intentional hides stay local (e.g. components/ui/sidebar.tsx uses
+   * scrollbar-width:none / ::-webkit-scrollbar:hidden) and override these.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.4);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.65);
+  }
+
+  /* Tailwind `bg-sidebar` uses --sidebar-background. Themes define --sidebar
+     (or neither, for classic). Fall back to the page background so the overlay
+     is never a transparent hsl(). */
+  :root,
+  .dark,
+  [data-theme] {
+    --sidebar-background: var(--sidebar, var(--background));
+  }
+
+  /* Coding font safety net: bare <pre>/<code> without font-mono still use Martian Mono */
+  pre,
+  code {
+    font-family: var(--font-martian-mono), ui-monospace, monospace;
+  }
+
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 224 71.4% 4.1%;
+    
+    --card: 0 0% 98%;
+    --card-foreground: 224 71.4% 4.1%;
+    
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71.4% 4.1%;
+    
+    --primary: 270 80% 52%;
+    --primary-foreground: 0 0% 100%;
+    
+    --secondary: 184 47% 63%;
+    --secondary-foreground: 224 71.4% 4.1%;
+    
+    --accent: 270 80% 52%;
+    --accent-foreground: 0 0% 100%;
+    
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 8.9% 46.1%;
+    
+    --destructive: 327 94% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 270 80% 52%;
+    
+    --radius: 0.5rem;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+  }
+
+  .dark {
+    --background: 224 71.4% 4.1%;
+    --foreground: 210 20% 98%;
+    
+    --card: 224 71.4% 4.1%;
+    --card-foreground: 210 20% 98%;
+    
+    --popover: 224 71.4% 4.1%;
+    --popover-foreground: 210 20% 98%;
+    
+    --primary: 270 80% 52%;
+    --primary-foreground: 210 20% 98%;
+    
+    --secondary: 184 47% 63%;
+    --secondary-foreground: 224 71.4% 4.1%;
+    
+    --accent: 270 80% 52%;
+    --accent-foreground: 210 20% 98%;
+    
+    --muted: 223 47% 11%;
+    --muted-foreground: 217.9 10.6% 64.9%;
+    
+    --destructive: 327 94% 42%;
+    --destructive-foreground: 210 20% 98%;
+
+    --border: 216 34% 17%;
+    --input: 216 34% 17%;
+    --ring: 270 80% 52%;
+  }
+
+  [data-theme="classic"] {
+    --background: 0 0% 100%;
+    --foreground: 224 71.4% 4.1%;
+    
+    --card: 0 0% 98%;
+    --card-foreground: 224 71.4% 4.1%;
+    
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71.4% 4.1%;
+    
+    --primary: 270 80% 52%;
+    --primary-foreground: 0 0% 100%;
+    
+    --secondary: 184 47% 63%;
+    --secondary-foreground: 224 71.4% 4.1%;
+    
+    --accent: 270 80% 52%;
+    --accent-foreground: 0 0% 100%;
+    
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 8.9% 46.1%;
+    
+    --destructive: 327 94% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 270 80% 52%;
+    
+    --radius: 0.5rem;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+  }
+
+  [data-theme="classic"].dark {
+    --background: 224 71.4% 4.1%;
+    --foreground: 210 20% 98%;
+    
+    --card: 224 71.4% 4.1%;
+    --card-foreground: 210 20% 98%;
+    
+    --popover: 224 71.4% 4.1%;
+    --popover-foreground: 210 20% 98%;
+    
+    --primary: 270 80% 52%;
+    --primary-foreground: 210 20% 98%;
+    
+    --secondary: 184 47% 63%;
+    --secondary-foreground: 224 71.4% 4.1%;
+    
+    --accent: 270 80% 52%;
+    --accent-foreground: 210 20% 98%;
+    
+    --muted: 223 47% 11%;
+    --muted-foreground: 217.9 10.6% 64.9%;
+    
+    --destructive: 327 94% 42%;
+    --destructive-foreground: 210 20% 98%;
+
+    --border: 216 34% 17%;
+    --input: 216 34% 17%;
+    --ring: 270 80% 52%;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+  }
+
+  /* Synthwave (tweakcn): light variant */
+  [data-theme="synthwave"] {
+    --background: 327.2727 73.3333% 97.0588%;
+    --foreground: 261.1765 48.5714% 20.5882%;
+    --card: 0 0% 100%;
+    --card-foreground: 261.1765 48.5714% 20.5882%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 261.1765 48.5714% 20.5882%;
+    --primary: 300 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 190.1176 100% 50%;
+    --secondary-foreground: 190.0000 65.6250% 12.5490%;
+    --muted: 287.3684 46.3415% 91.9608%;
+    --muted-foreground: 273.9623 22.3629% 46.4706%;
+    --accent: 320.7042 100% 72.1569%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 341.1268 100.0000% 58.2353%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 273.1034 52.7273% 89.2157%;
+    --input: 273.1034 52.7273% 89.2157%;
+    --ring: 300 100% 50%;
+    --chart-1: 320.7042 100% 72.1569%;
+    --chart-2: 191.6206 99.2157% 50%;
+    --chart-3: 157.4400 100.0000% 50.9804%;
+    --chart-4: 272.3684 100.0000% 70.1961%;
+    --chart-5: 57.7143 100.0000% 79.4118%;
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 261.1765 48.5714% 20.5882%;
+    --sidebar-primary: 300 100% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 287.3684 46.3415% 91.9608%;
+    --sidebar-accent-foreground: 300 100% 50%;
+    --sidebar-border: 273.1034 52.7273% 89.2157%;
+    --sidebar-ring: 300 100% 50%;
+    --font-sans: 'Inter', system-ui, sans-serif;
+    --font-serif: 'Georgia', serif;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+    --radius: 0.75rem;
+    --shadow-x: 0px;
+    --shadow-y: 4px;
+    --shadow-blur: 10px;
+    --shadow-spread: 0px;
+    --shadow-opacity: 0.1;
+    --shadow-color: #ff00ff;
+    --shadow-2xs: 0px 4px 10px 0px hsl(300 100% 50% / 0.05);
+    --shadow-xs: 0px 4px 10px 0px hsl(300 100% 50% / 0.05);
+    --shadow-sm: 0px 4px 10px 0px hsl(300 100% 50% / 0.10), 0px 1px 2px -1px hsl(300 100% 50% / 0.10);
+    --shadow: 0px 4px 10px 0px hsl(300 100% 50% / 0.10), 0px 1px 2px -1px hsl(300 100% 50% / 0.10);
+    --shadow-md: 0px 4px 10px 0px hsl(300 100% 50% / 0.10), 0px 2px 4px -1px hsl(300 100% 50% / 0.10);
+    --shadow-lg: 0px 4px 10px 0px hsl(300 100% 50% / 0.10), 0px 4px 6px -1px hsl(300 100% 50% / 0.10);
+    --shadow-xl: 0px 4px 10px 0px hsl(300 100% 50% / 0.10), 0px 8px 10px -1px hsl(300 100% 50% / 0.10);
+    --shadow-2xl: 0px 4px 10px 0px hsl(300 100% 50% / 0.25);
+    --tracking-normal: 0.025em;
+    --spacing: 0.25rem;
+  }
+
+  /* Synthwave: dark variant */
+  [data-theme="synthwave"].dark {
+    --background: 265.7143 61.4035% 11.1765%;
+    --foreground: 240 100% 97.0588%;
+    --card: 264 50% 15.6863%;
+    --card-foreground: 240 100% 97.0588%;
+    --popover: 264 50% 15.6863%;
+    --popover-foreground: 240 100% 97.0588%;
+    --primary: 300 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 190.1176 100% 50%;
+    --secondary-foreground: 190.0000 65.6250% 12.5490%;
+    --muted: 263.0769 46.4286% 21.9608%;
+    --muted-foreground: 255 31.7073% 67.8431%;
+    --accent: 320.7042 100% 72.1569%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 341.1268 100.0000% 58.2353%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 265.1163 33.3333% 25.2941%;
+    --input: 265.1163 33.3333% 25.2941%;
+    --ring: 300 100% 50%;
+    --chart-1: 320.7042 100% 72.1569%;
+    --chart-2: 191.6206 99.2157% 50%;
+    --chart-3: 157.4400 100.0000% 50.9804%;
+    --chart-4: 272.3684 100.0000% 70.1961%;
+    --chart-5: 57.7143 100.0000% 79.4118%;
+    --sidebar: 265.7143 63.6364% 8.6275%;
+    --sidebar-foreground: 240 100% 97.0588%;
+    --sidebar-primary: 300 100% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 263.0769 46.4286% 21.9608%;
+    --sidebar-accent-foreground: 320.7042 100% 72.1569%;
+    --sidebar-border: 265.1163 33.3333% 25.2941%;
+    --sidebar-ring: 300 100% 50%;
+    --font-sans: 'Inter', system-ui, sans-serif;
+    --font-serif: 'Georgia', serif;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+    --radius: 0.75rem;
+    --shadow-x: 0px;
+    --shadow-y: 8px;
+    --shadow-blur: 15px;
+    --shadow-spread: 2px;
+    --shadow-opacity: 0.5;
+    --shadow-color: #000000;
+    --shadow-2xs: 0px 8px 15px 2px hsl(0 0% 0% / 0.25);
+    --shadow-xs: 0px 8px 15px 2px hsl(0 0% 0% / 0.25);
+    --shadow-sm: 0px 8px 15px 2px hsl(0 0% 0% / 0.50), 0px 1px 2px 1px hsl(0 0% 0% / 0.50);
+    --shadow: 0px 8px 15px 2px hsl(0 0% 0% / 0.50), 0px 1px 2px 1px hsl(0 0% 0% / 0.50);
+    --shadow-md: 0px 8px 15px 2px hsl(0 0% 0% / 0.50), 0px 2px 4px 1px hsl(0 0% 0% / 0.50);
+    --shadow-lg: 0px 8px 15px 2px hsl(0 0% 0% / 0.50), 0px 4px 6px 1px hsl(0 0% 0% / 0.50);
+    --shadow-xl: 0px 8px 15px 2px hsl(0 0% 0% / 0.50), 0px 8px 10px 1px hsl(0 0% 0% / 0.50);
+    --shadow-2xl: 0px 8px 15px 2px hsl(0 0% 0% / 1.25);
+  }
+
+  /* Standard (tweakcn): light variant */
+  [data-theme="standard"] {
+    --background: 223.8136 -172.5242% 100.0000%;
+    --foreground: 223.8136 0.0000% 3.9388%;
+    --card: 223.8136 -172.5242% 100.0000%;
+    --card-foreground: 223.8136 0.0000% 3.9388%;
+    --popover: 223.8136 -172.5242% 100.0000%;
+    --popover-foreground: 223.8136 0.0000% 3.9388%;
+    --primary: 223.8136 0.0000% 9.0527%;
+    --primary-foreground: 223.8136 0.0004% 98.0256%;
+    --secondary: 223.8136 0.0002% 96.0587%;
+    --secondary-foreground: 223.8136 0.0000% 9.0527%;
+    --muted: 223.8136 0.0002% 96.0587%;
+    --muted-foreground: 223.8136 0.0000% 45.1519%;
+    --accent: 223.8136 0.0002% 96.0587%;
+    --accent-foreground: 223.8136 0.0000% 9.0527%;
+    --destructive: 351.7303 123.6748% 40.5257%;
+    --destructive-foreground: 223.8136 -172.5242% 100.0000%;
+    --border: 223.8136 0.0001% 89.8161%;
+    --input: 223.8136 0.0001% 89.8161%;
+    --ring: 223.8136 0.0000% 63.0163%;
+    --chart-1: 211.7880 101.9718% 78.6759%;
+    --chart-2: 217.4076 91.3672% 59.5787%;
+    --chart-3: 221.4336 86.3731% 54.0624%;
+    --chart-4: 223.6587 78.7180% 47.8635%;
+    --chart-5: 226.5426 70.0108% 39.9224%;
+    --sidebar: 223.8136 0.0004% 98.0256%;
+    --sidebar-foreground: 223.8136 0.0000% 3.9388%;
+    --sidebar-primary: 223.8136 0.0000% 9.0527%;
+    --sidebar-primary-foreground: 223.8136 0.0004% 98.0256%;
+    --sidebar-accent: 223.8136 0.0002% 96.0587%;
+    --sidebar-accent-foreground: 223.8136 0.0000% 9.0527%;
+    --sidebar-border: 223.8136 0.0001% 89.8161%;
+    --sidebar-ring: 223.8136 0.0000% 63.0163%;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+    --radius: 0.625rem;
+    --shadow-x: 0;
+    --shadow-y: 1px;
+    --shadow-blur: 3px;
+    --shadow-spread: 0px;
+    --shadow-opacity: 0.1;
+    --shadow-color: oklch(0 0 0);
+    --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+    --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+    --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+    --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+    --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+    --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+    --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+    --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+    --tracking-normal: 0em;
+    --spacing: 0.25rem;
+  }
+
+  /* Standard: dark variant */
+  [data-theme="standard"].dark {
+    --background: 223.8136 0.0000% 3.9388%;
+    --foreground: 223.8136 0.0004% 98.0256%;
+    --card: 223.8136 0.0000% 9.0527%;
+    --card-foreground: 223.8136 0.0004% 98.0256%;
+    --popover: 223.8136 0.0000% 14.9382%;
+    --popover-foreground: 223.8136 0.0004% 98.0256%;
+    --primary: 223.8136 0.0001% 89.8161%;
+    --primary-foreground: 223.8136 0.0000% 9.0527%;
+    --secondary: 223.8136 0.0000% 14.9382%;
+    --secondary-foreground: 223.8136 0.0004% 98.0256%;
+    --muted: 223.8136 0.0000% 14.9382%;
+    --muted-foreground: 223.8136 0.0000% 63.0163%;
+    --accent: 223.8136 0.0000% 25.0471%;
+    --accent-foreground: 223.8136 0.0004% 98.0256%;
+    --destructive: 358.7594 101.8439% 69.8357%;
+    --destructive-foreground: 223.8136 0.0004% 98.0256%;
+    --border: 223.8136 0.0000% 15.5096%;
+    --input: 223.8136 0.0000% 20.3885%;
+    --ring: 223.8136 0.0000% 45.1519%;
+    --chart-1: 211.7880 101.9718% 78.6759%;
+    --chart-2: 217.4076 91.3672% 59.5787%;
+    --chart-3: 221.4336 86.3731% 54.0624%;
+    --chart-4: 223.6587 78.7180% 47.8635%;
+    --chart-5: 226.5426 70.0108% 39.9224%;
+    --sidebar: 223.8136 0.0000% 9.0527%;
+    --sidebar-foreground: 223.8136 0.0004% 98.0256%;
+    --sidebar-primary: 225.3451 84.0953% 48.9841%;
+    --sidebar-primary-foreground: 223.8136 0.0004% 98.0256%;
+    --sidebar-accent: 223.8136 0.0000% 14.9382%;
+    --sidebar-accent-foreground: 223.8136 0.0004% 98.0256%;
+    --sidebar-border: 223.8136 0.0000% 15.5096%;
+    --sidebar-ring: 223.8136 0.0000% 32.1993%;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+    --radius: 0.625rem;
+    --shadow-x: 0;
+    --shadow-y: 1px;
+    --shadow-blur: 3px;
+    --shadow-spread: 0px;
+    --shadow-opacity: 0.1;
+    --shadow-color: oklch(0 0 0);
+    --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+    --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+    --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+    --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+    --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+    --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+    --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+    --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  }
+
+  /* T3 Chat (tweakcn): light variant – warm rose/coral */
+  [data-theme="t3-chat"] {
+    --background: 325 15% 97%;
+    --foreground: 325 45% 28%;
+    --card: 325 15% 97%;
+    --card-foreground: 325 45% 28%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 325 45% 28%;
+    --primary: 355 65% 55%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 334 35% 88%;
+    --secondary-foreground: 325 45% 28%;
+    --muted: 331 12% 94%;
+    --muted-foreground: 325 35% 48%;
+    --accent: 334 35% 88%;
+    --accent-foreground: 325 45% 28%;
+    --destructive: 4 72% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 328 25% 88%;
+    --input: 328 20% 87%;
+    --ring: 184 45% 64%;
+    --radius: 0.5rem;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+  }
+
+  /* T3 Chat: dark variant */
+  [data-theme="t3-chat"].dark {
+    --background: 307 15% 22%;
+    --foreground: 309 20% 86%;
+    --card: 307 18% 26%;
+    --card-foreground: 309 20% 86%;
+    --popover: 339 15% 15%;
+    --popover-foreground: 310 25% 96%;
+    --primary: 4 75% 55%;
+    --primary-foreground: 346 30% 86%;
+    --secondary: 310 15% 32%;
+    --secondary-foreground: 308 20% 85%;
+    --muted: 309 15% 26%;
+    --muted-foreground: 307 15% 79%;
+    --accent: 309 25% 36%;
+    --accent-foreground: 310 25% 96%;
+    --destructive: 4 85% 77%;
+    --destructive-foreground: 340 45% 10%;
+    --border: 343 10% 33%;
+    --input: 333 12% 34%;
+    --ring: 184 45% 64%;
+    --font-mono: var(--font-martian-mono), ui-monospace, monospace;
+  }
+}
+
+/* Theme React Flow controls, minimap, and group nodes inside dark/light themes */
+div.network-diagram-flow .react-flow .react-flow__node-group {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+div.network-diagram-flow .react-flow .react-flow__controls {
+  background: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 0.5rem !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+}
+
+div.network-diagram-flow .react-flow .react-flow__controls-button {
+  background: hsl(var(--card)) !important;
+  background-color: hsl(var(--card)) !important;
+  border-bottom: 1px solid hsl(var(--border)) !important;
+  color: hsl(var(--foreground)) !important;
+  fill: hsl(var(--foreground)) !important;
+  width: 28px !important;
+  height: 28px !important;
+}
+
+div.network-diagram-flow .react-flow .react-flow__controls-button:hover {
+  background: hsl(var(--accent)) !important;
+  background-color: hsl(var(--accent)) !important;
+}
+
+div.network-diagram-flow .react-flow .react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
+
+div.network-diagram-flow .react-flow .react-flow__controls-button svg {
+  fill: currentColor !important;
+}
+
+div.network-diagram-flow .react-flow .react-flow__minimap {
+  background: hsl(var(--card) / 0.92) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+}
+
+div.network-diagram-flow .react-flow .react-flow__minimap-mask {
+  fill: hsl(var(--background) / 0.65) !important;
+}
+
+div.network-diagram-flow .react-flow .react-flow__attribution {
+  background: hsl(var(--card) / 0.85) !important;
+  color: hsl(var(--muted-foreground)) !important;
+  border-top-left-radius: 0.25rem;
+  font-size: 10px;
+}
+
+div.network-diagram-flow .react-flow .react-flow__attribution a {
+  color: hsl(var(--muted-foreground)) !important;
+}

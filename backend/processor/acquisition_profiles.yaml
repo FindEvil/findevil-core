@@ -1,0 +1,141 @@
+profiles:
+  windows_quick:
+    id: windows_quick
+    name: Windows Quick Triage
+    description: Lightweight collection of high-value Windows artifacts for rapid triage.
+    os_targets:
+    - windows
+    catalog_artifacts:
+    - win_mft
+    - win_event_log_security
+    - win_event_log_system
+    - id: win_registry_sam
+      include_supporting: false
+      primary_notes:
+        SAM: Account database; may be locked on live system
+        SOFTWARE: Installed software hive
+        SYSTEM: System configuration hive
+    - id: win_registry_software
+      include_supporting: false
+      primary_notes:
+        SAM: Account database; may be locked on live system
+        SOFTWARE: Installed software hive
+        SYSTEM: System configuration hive
+    - id: win_registry_system
+      include_supporting: false
+      primary_notes:
+        SAM: Account database; may be locked on live system
+        SOFTWARE: Installed software hive
+        SYSTEM: System configuration hive
+    - id: win_registry_ntuser
+      include_supporting: false
+    - win_amcache
+    - win_chrome_history
+    - win_chrome_cookies
+    - win_chrome_network_cookies
+    - win_chrome_login_data
+    - win_chrome_media_history
+    - win_chrome_current_session
+    - win_chrome_last_session
+    - win_chrome_sessions_tabs
+    - win_chrome_sessions_session
+    - win_edge_history
+    - win_edge_cookies
+    - win_edge_network_cookies
+    - win_edge_login_data
+    - win_edge_media_history
+    - win_edge_current_session
+    - win_brave_history
+    - win_chromium_history
+    - win_vivaldi_history
+    - win_opera_history
+    - win_opera_gx_history
+    - win_firefox_places
+    - win_firefox_cookies
+    - win_firefox_logins
+    - win_firefox_sessionstore
+    - win_firefox_recovery
+    - win_webcache
+    - win_activities_cache
+  windows_full_triage:
+    id: windows_full_triage
+    name: Windows Full Registry Triage
+    description: Registry hives with transaction logs and RegBack copies for maximum recovery on live or offline Windows hosts.
+    os_targets:
+    - windows
+    catalog_artifacts:
+    - win_mft
+    - win_event_log_security
+    - win_event_log_system
+    - id: win_registry_sam
+      include_supporting: true
+    - id: win_registry_software
+      include_supporting: true
+    - id: win_registry_system
+      include_supporting: true
+    - win_registry_security
+    - win_amcache
+    - win_chrome_history
+    - win_chrome_cookies
+    - win_chrome_network_cookies
+    - win_chrome_login_data
+    - win_chrome_media_history
+    - win_chrome_current_session
+    - win_chrome_last_session
+    - win_chrome_sessions_tabs
+    - win_chrome_sessions_session
+    - win_edge_history
+    - win_edge_cookies
+    - win_edge_network_cookies
+    - win_edge_login_data
+    - win_edge_media_history
+    - win_edge_current_session
+    - win_brave_history
+    - win_chromium_history
+    - win_vivaldi_history
+    - win_opera_history
+    - win_opera_gx_history
+    - win_firefox_places
+    - win_firefox_cookies
+    - win_firefox_logins
+    - win_firefox_sessionstore
+    - win_firefox_recovery
+    - win_webcache
+    - win_activities_cache
+    - id: win_registry_ntuser
+      include_supporting: true
+  macos_quick:
+    id: macos_quick
+    name: macOS Quick Triage
+    description: Lightweight collection of common macOS log and history artifacts.
+    os_targets:
+    - macos
+    catalog_artifacts:
+    - mac_system_log
+    - mac_install_log
+    - mac_wtmp
+    - mac_bash_history
+    - mac_zsh_history
+    - mac_chrome_history
+    - mac_chrome_cookies
+    - mac_chrome_network_cookies
+    - mac_chrome_login_data
+    - mac_chrome_media_history
+    - mac_chrome_current_session
+    - mac_chrome_sessions_tabs
+    - mac_edge_history
+    - mac_brave_history
+    - mac_chromium_history
+    - mac_vivaldi_history
+    - mac_opera_history
+    - mac_firefox_places
+    - mac_firefox_cookies
+    - mac_firefox_logins
+    - mac_firefox_sessionstore
+    - mac_firefox_recovery
+    - id: mac_safari_history
+      include_supporting: false
+    - mac_safari_cookies
+    - id: mac_safari_history
+      include_primary: false
+      include_supporting: true

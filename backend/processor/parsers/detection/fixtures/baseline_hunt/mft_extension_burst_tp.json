@@ -1,0 +1,12 @@
+{
+  "class_uid": 1001,
+  "activity_id": 3,
+  "case_name": "contoso",
+  "system_name": "WS-01",
+  "type": "mft",
+  "file": {
+    "name": "budget.xlsx.locked",
+    "path": "/Users/alice/Documents/budget.xlsx.locked",
+    "type_id": 1
+  }
+}

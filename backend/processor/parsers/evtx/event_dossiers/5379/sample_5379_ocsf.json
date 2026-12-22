@@ -1,0 +1,108 @@
+{
+  "class_uid": 1008,
+  "type_uid": 100899,
+  "activity_id": 99,
+  "category_uid": 1,
+  "severity_id": 1,
+  "device": {
+    "name": "WS-01.contoso.com",
+    "type_id": 0,
+    "hostname": "WS-01",
+    "domain": "contoso.com",
+    "type": "Unknown",
+    "os": {
+      "type_id": 100,
+      "type": "Windows"
+    }
+  },
+  "unmapped": {
+    "channel": "Security",
+    "event_id": 5379,
+    "time_status": "ok",
+    "is_rdp": false,
+    "evtx_event_data": {
+      "SubjectUserSid": "S-1-5-21-111-222-333-1001",
+      "SubjectUserName": "alice",
+      "SubjectDomainName": "CONTOSO",
+      "SubjectLogonId": "0xabc123",
+      "TargetName": "WindowsLive:target=virtualapp/didlogical",
+      "Type": 0,
+      "CountOfCredentialsReturned": 1,
+      "ReadOperation": "%%8100",
+      "ReturnCode": 0,
+      "ProcessCreationTime": "2024-06-01T12:09:00.000000Z",
+      "ClientProcessId": 4242
+    },
+    "logon_id": "0xabc123",
+    "credential_target": "WindowsLive:target=virtualapp/didlogical",
+    "count_of_credentials_returned": 1,
+    "return_code": 0,
+    "credential_read_succeeded": true,
+    "read_operation": "%%8100",
+    "credential_read_type": 0,
+    "evtx_system": {
+      "channel": "Security",
+      "computer": "WS-01.contoso.com",
+      "event_id": 5379,
+      "provider_name": "Microsoft-Windows-Security-Auditing",
+      "event_record_id": 2001,
+      "system_time": "2024-06-01T12:10:00.000000Z"
+    }
+  },
+  "metadata": {
+    "version": "1.7.0",
+    "product": {
+      "name": "FindEvil EVTX Parser",
+      "version": "1.0"
+    },
+    "profiles": [
+      "host"
+    ],
+    "mapping_version": "2.9",
+    "event_code": "5379",
+    "log_name": "Security",
+    "log_source": "Microsoft-Windows-EVTX/Security",
+    "log_provider": "Microsoft-Windows-Security-Auditing",
+    "original_event_uid": "2001",
+    "original_time": "2024-06-01T12:10:00.000000Z",
+    "log_format": "json",
+    "sequence": 2001
+  },
+  "time": 1717243800000,
+  "actor": {
+    "user": {
+      "name": "alice",
+      "uid": "S-1-5-21-111-222-333-1001",
+      "domain": "contoso",
+      "type_id": 1,
+      "type": "User"
+    },
+    "session": {
+      "uid": "0xabc123"
+    },
+    "process": {
+      "pid": 4242
+    }
+  },
+  "process": {
+    "pid": 4242
+  },
+  "SubjectDomainName": "CONTOSO",
+  "SubjectLogonId": "0xabc123",
+  "SubjectUserName": "alice",
+  "SubjectUserSid": "S-1-5-21-111-222-333-1001",
+  "user": {
+    "uid": "S-1-5-21-111-222-333-1001",
+    "name": "alice",
+    "domain": "CONTOSO",
+    "type_id": 1,
+    "type": "User"
+  },
+  "message": "alice successfully read 1 credential from Credential Manager (virtualapp/didlogical)",
+  "resources": [
+    {
+      "name": "WindowsLive:target=virtualapp/didlogical",
+      "type": "Credential Manager target"
+    }
+  ]
+}

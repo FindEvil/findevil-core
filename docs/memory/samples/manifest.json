@@ -1,0 +1,52 @@
+{
+  "description": "Public Windows memory sample for the MemProcFS spike (#516). Binaries are fetched into .cache/memory/ and never committed.",
+  "samples": [
+    {
+      "id": "volatility-win-xp-laptop-2005-06-25",
+      "kind": "public_memory_img_gz",
+      "url": "https://downloads.volatilityfoundation.org/volatility3/images/win-xp-laptop-2005-06-25.img.gz",
+      "filename_gz": "win-xp-laptop-2005-06-25.img.gz",
+      "filename_raw": "win-xp-laptop-2005-06-25.img",
+      "sha256_gz": "4cbdd5725adbb9505c8b3f4a51f0f042bac8dd53bf1dcc4b3bb7c71a6c8a74cd",
+      "sha256_raw": "c4aeeb1b461378eef796944884d1d60adaa99cbae4d035923c144b08deee1e6e",
+      "size_raw_bytes": 536715264,
+      "os": "Windows XP x86",
+      "terms": "Published by the Volatility Foundation as a public memory sample for testing. Same NPS / Digital Corpora-era laptop image historically distributed for education and research; Digital Corpora Terms of Use place original scenario materials under CC0-1.0 (copyrighted software inside the image remains under its own licenses). Sample binaries are never committed to Find Evil Core.",
+      "terms_urls": [
+        "https://downloads.volatilityfoundation.org/volatility3/images/win-xp-laptop-2005-06-25.img.gz",
+        "https://digitalcorpora.org/about-digitalcorpora/terms-of-use/",
+        "https://creativecommons.org/publicdomain/zero/1.0/"
+      ],
+      "notes": "Smoke (#516) lists processes via MemProcFS Python API (System, lsass.exe present). Routing of .img extensions is out of scope for v1 (Spec v2 drops .img); the smoke path opens the file by absolute path regardless of extension."
+    }
+  ],
+  "engine_binaries": {
+    "version": "5.19.6",
+    "release_tag": "v5.19",
+    "date_stamp": "20261213",
+    "linux_x64": {
+      "url": "https://github.com/ufrisk/MemProcFS/releases/download/v5.19/MemProcFS_files_and_binaries_v5.19.6-linux_x64-20261213.tar.gz",
+      "sha256": "d8ee83075dd357bceb796d46ec63898a81181a6f1183e06267fd6255b50b4525"
+    },
+    "linux_aarch64": {
+      "url": "https://github.com/ufrisk/MemProcFS/releases/download/v5.19/MemProcFS_files_and_binaries_v5.19.6-linux_aarch64-20261213.tar.gz",
+      "sha256": "56ddc3bd052732371a56217bc621f70b7bd61a227e0095265f2874ee2a4b8c17"
+    }
+  },
+  "candidates_reviewed": [
+    {
+      "name": "Volatility Foundation win-xp-laptop-2005-06-25.img.gz",
+      "url": "https://downloads.volatilityfoundation.org/volatility3/images/win-xp-laptop-2005-06-25.img.gz",
+      "terms": "Public testing sample; NPS/Digital Corpora-era image; Digital Corpora original materials CC0-1.0",
+      "chosen": true,
+      "reason": "HTTPS download, SHA-pinnable, ~512 MiB raw (fits CI cache), MemProcFS lists processes without FUSE or Microsoft symbol egress, clear public-testing provenance."
+    },
+    {
+      "name": "Digital Corpora M57 charlie-2009-12-11.mddramimage.zip",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/scenarios/2009-m57-patents/ram/charlie-2009-12-11.mddramimage.zip",
+      "terms": "Digital Corpora Terms of Use (CC0-1.0 for original scenario materials)",
+      "chosen": false,
+      "reason": "Larger zip (~299 MiB compressed) and MDD container needs extra unpack steps for the spike smoke; kept as a backup public sample."
+    }
+  ]
+}

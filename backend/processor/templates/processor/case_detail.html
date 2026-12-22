@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Case: {{ case.name }}</h1>
+<p>{{ case.description }}</p>
+
+<h2>Systems</h2>
+<ul id="system-list">
+{% if case.systems.all %}
+    {% for system in case.systems.all %}
+        <li>
+            <a href="{% url 'system_detail' system.id %}">{{ system.name }}</a>
+            <span class="delete-system" data-system-id="{{ system.id }}" style="color: red; cursor: pointer; margin-left: 10px;">❌</span>
+        </li>
+    {% endfor %}
+{% else %}
+    <li id="no-systems-message">No systems added to this case yet.</li>
+{% endif %}
+</ul>
+
+<form id="create-system-form" method="post" action="{% url 'create_system' case.id %}">
+    {% csrf_token %}
+    <input type="text" name="name" required placeholder="System Name">
+    <button type="submit">Create System</button>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const createSystemForm = document.getElementById('create-system-form');
+    const systemList = document.getElementById('system-list');
+
+    createSystemForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        var form = this;
+        var formData = new FormData(form);
+        
+        fetch(form.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': form.querySelector('input[name="csrfmiddlewaretoken"]').value
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                var newSystem = document.createElement('li');
+                newSystem.innerHTML = `
+                    <a href="/system/${data.system_id}/">${data.system_name}</a>
+                    <span class="delete-system" data-system-id="${data.system_id}" style="color: red; cursor: pointer; margin-left: 10px;">❌</span>
+                `;
+                
+                var noSystemsMessage = document.getElementById('no-systems-message');
+                if (noSystemsMessage) {
+                    noSystemsMessage.remove();
+                }
+                
+                systemList.appendChild(newSystem);
+                form.reset();
+                addDeleteListener(newSystem.querySelector('.delete-system'));
+            } else {
+                console.error('Error:', data.errors || data.error);
+                alert('Error creating system: ' + (data.errors || data.error));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while creating the system.');
+        });
+    });
+
+    function addDeleteListener(deleteButton) {
+        deleteButton.addEventListener('click', function() {
+            const systemId = this.getAttribute('data-system-id');
+            const systemName = this.previousElementSibling.textContent;
+            if (confirm(`Are you sure you want to delete the system "${systemName}"? This action cannot be undone.`)) {
+                deleteSystem(systemId);
+            }
+        });
+    }
+
+    function deleteSystem(systemId) {
+            fetch(`/delete_system/${systemId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error deleting system: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while deleting the system.');
+            });
+        
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Add delete listeners to existing delete buttons
+    document.querySelectorAll('.delete-system').forEach(addDeleteListener);
+});
+</script>
+{% endblock %}

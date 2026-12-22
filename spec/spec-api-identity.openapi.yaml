@@ -1,0 +1,903 @@
+openapi: 3.0.3
+info:
+  title: Identity API
+  version: 1.0.0
+  description: |
+    Organization-scoped forensic Identity inventory (successor to Users).
+
+    Architecture spec: [spec-architecture-identity-module.md](spec-architecture-identity-module.md)
+
+    Identities are evidence-derived (EVTX, UAL, ShellBags, PowerShell, registry ProfileList/SAM/NTUSER,
+    Terminal Server Client). Not live AD/Entra directory sync.
+
+    **Authentication:** JWT or session (`IsAuthenticated`). All endpoints enforce organization
+    tenant isolation per spec-infrastructure-pilot-tenant-isolation.md.
+
+    **Agent use:** Prefer `/identities/lookup/` and filter query params (`sid`, `session_id`,
+    `group`, `privilege`, `rdp_destination`) for tool calling.
+
+servers:
+  - url: /api
+    description: Django REST API base
+
+tags:
+  - name: Identities
+    description: Identity list, detail, sync, and sub-resources
+  - name: IdentitiesLegacy
+    description: Deprecated Users path aliases (one release deprecation window)
+
+paths:
+  /organizations/{org_id}/identities/:
+    get:
+      tags: [Identities]
+      summary: List identities for an organization
+      operationId: listOrganizationIdentities
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/IdentityFilter"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Q"
+        - $ref: "#/components/parameters/Sid"
+        - $ref: "#/components/parameters/Group"
+        - $ref: "#/components/parameters/Privilege"
+        - $ref: "#/components/parameters/RdpDestination"
+      responses:
+        "200":
+          description: Paginated identity list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityListResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/sync/:
+    post:
+      tags: [Identities]
+      summary: Sync identity roster from Elasticsearch and registry enrichment docs
+      description: |
+        Rebuilds/merges OrganizationIdentity rows (SID-first). Idempotent enough to call
+        after parse completion or from UI Refresh.
+      operationId: syncOrganizationIdentities
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Sync completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySyncResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/lookup/:
+    get:
+      tags: [Identities]
+      summary: Agent-oriented identity lookup
+      description: |
+        Resolve identities by one or more exact/keyword keys. At least one of sid, username,
+        session_id, group, privilege, rdp_destination, or q MUST be provided.
+      operationId: lookupOrganizationIdentities
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Q"
+        - $ref: "#/components/parameters/Sid"
+        - name: username
+          in: query
+          schema:
+            type: string
+          description: Exact or canonical DOMAIN\\user / short name
+        - name: session_id
+          in: query
+          schema:
+            type: string
+          description: TargetLogonId or TS SessionID string
+        - $ref: "#/components/parameters/Group"
+        - $ref: "#/components/parameters/Privilege"
+        - $ref: "#/components/parameters/RdpDestination"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Matching identities (may be empty list)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityLookupResponse"
+        "400":
+          description: No lookup parameters provided
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/{identity_id}/:
+    get:
+      tags: [Identities]
+      summary: Get identity detail
+      operationId: getOrganizationIdentity
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdentityId"
+      responses:
+        "200":
+          description: Identity detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationIdentity"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/{identity_id}/activity/:
+    get:
+      tags: [Identities]
+      summary: Activity timeline for an identity
+      operationId: getOrganizationIdentityActivity
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdentityId"
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 500
+        - name: from
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Activity hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityActivityResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/{identity_id}/sessions/:
+    get:
+      tags: [Identities]
+      summary: Reconstructed LogonId sessions for an identity
+      description: |
+        Returns sessions reconstructed by grouping EVTX on `(system_name, logon_id)`.
+        Lifecycle events (4624/4634/4647) are optional. Wipe remnant sets such as
+        Security 4798 + 5379 + 1102 with no logon/logoff MUST appear as
+        `completeness: inferred`. Click `search_path` for host-wide LogonId fan-out
+        (identity filter removed). Prefer GET .../session-events/ for the full
+        chronological action timeline of one session.
+      operationId: getOrganizationIdentitySessions
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdentityId"
+      responses:
+        "200":
+          description: Reconstructed sessions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySessionsResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/session-events/:
+    get:
+      tags: [Identities]
+      summary: Chronological EVTX actions for a host LogonId session
+      description: |
+        Returns slim EVTX documents for all events on `system_name` that share
+        `logon_id` (actor.session.uid, unmapped.logon_id, Subject/Target LogonId,
+        or search_blob). Sorted ascending by @timestamp. Used by the Session
+        timeline panel from Identity and Search Event Details (REQ-ID-023d).
+      operationId: getOrganizationSessionEvents
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: system_name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Host / system folder name in the case
+        - name: logon_id
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Windows LogonId hex string (e.g. 0x5e37600)
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 500
+      responses:
+        "200":
+          description: Session event timeline hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEventsResponse"
+        "400":
+          description: Missing or invalid system_name / logon_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/{identity_id}/groups/:
+    get:
+      tags: [Identities]
+      summary: Observed group memberships for an identity
+      operationId: getOrganizationIdentityGroups
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdentityId"
+      responses:
+        "200":
+          description: Evidence-observed groups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityGroupsResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/{identity_id}/privileges/:
+    get:
+      tags: [Identities]
+      summary: Observed special privileges for an identity
+      operationId: getOrganizationIdentityPrivileges
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdentityId"
+      responses:
+        "200":
+          description: Evidence-observed Se* privileges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityPrivilegesResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/identities/{identity_id}/rdp/:
+    get:
+      tags: [Identities]
+      summary: RDP destinations and username hints for an identity
+      operationId: getOrganizationIdentityRdp
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/IdentityId"
+      responses:
+        "200":
+          description: Outbound RDP registry history attached to this identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityRdpResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/users/:
+    get:
+      tags: [IdentitiesLegacy]
+      summary: Deprecated alias of listOrganizationIdentities
+      deprecated: true
+      operationId: listOrganizationUsersDeprecated
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/IdentityFilter"
+        - $ref: "#/components/parameters/Sort"
+      responses:
+        "200":
+          description: Same shape as Identity list (or documented redirect)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityListResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/users/sync/:
+    post:
+      tags: [IdentitiesLegacy]
+      summary: Deprecated alias of syncOrganizationIdentities
+      deprecated: true
+      operationId: syncOrganizationUsersDeprecated
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+      responses:
+        "200":
+          description: Sync completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySyncResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /organizations/{org_id}/users/activity/:
+    get:
+      tags: [IdentitiesLegacy]
+      summary: Deprecated activity by username (prefer identities/{id}/activity)
+      deprecated: true
+      operationId: getOrganizationUserActivityDeprecated
+      parameters:
+        - $ref: "#/components/parameters/OrgId"
+        - name: username
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: from
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Activity hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityActivityResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    OrgId:
+      name: org_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Organization primary key
+    IdentityId:
+      name: identity_id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: OrganizationIdentity primary key
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        default: 25
+        minimum: 1
+        maximum: 200
+    IdentityFilter:
+      name: filter
+      in: query
+      schema:
+        type: string
+        enum: [all, users_only, machine_only]
+        default: users_only
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+        enum:
+          - username
+          - -username
+          - last_seen
+          - -last_seen
+          - first_seen
+          - -first_seen
+          - display_name
+          - -display_name
+        default: -last_seen
+    Q:
+      name: q
+      in: query
+      schema:
+        type: string
+      description: Free-text search across display_name, variants, sid
+    Sid:
+      name: sid
+      in: query
+      schema:
+        type: string
+      description: Windows SID exact match
+    Group:
+      name: group
+      in: query
+      schema:
+        type: string
+      description: Filter by observed group name
+    Privilege:
+      name: privilege
+      in: query
+      schema:
+        type: string
+      description: Filter by observed Se* privilege name
+    RdpDestination:
+      name: rdp_destination
+      in: query
+      schema:
+        type: string
+      description: Filter by Terminal Server Client destination host
+
+  responses:
+    Forbidden:
+      description: Authenticated but not allowed for this organization
+    NotFound:
+      description: Organization or identity not found (or hidden)
+
+  schemas:
+    AccountType:
+      type: string
+      enum: [local, domain, machine, unknown]
+
+    GroupObservation:
+      type: object
+      required: [name, source]
+      properties:
+        name:
+          type: string
+        sid:
+          type: string
+          nullable: true
+        first_seen:
+          type: string
+          format: date-time
+          nullable: true
+        last_seen:
+          type: string
+          format: date-time
+          nullable: true
+        source:
+          type: string
+          enum: [logon, membership_change, sam]
+
+    PrivilegeObservation:
+      type: object
+      required: [name, source]
+      properties:
+        name:
+          type: string
+          description: Windows privilege name (e.g. SeDebugPrivilege)
+        first_seen:
+          type: string
+          format: date-time
+          nullable: true
+        last_seen:
+          type: string
+          format: date-time
+          nullable: true
+        logon_id:
+          type: string
+          nullable: true
+        source:
+          type: string
+          description: Typically "4672"
+
+    RdpDestinationObservation:
+      type: object
+      required: [host, source]
+      properties:
+        host:
+          type: string
+        username_hint:
+          type: string
+          nullable: true
+        cert_hash:
+          type: string
+          nullable: true
+        mru_index:
+          type: integer
+          nullable: true
+        last_write:
+          type: string
+          format: date-time
+          nullable: true
+        system_name:
+          type: string
+          nullable: true
+        source:
+          type: string
+          enum: [registry_tsc]
+
+    SessionObservation:
+      type: object
+      description: |
+        Deprecated observation row. Prefer ReconstructedSession from GET .../sessions/.
+        Kept for reference during migration.
+      deprecated: true
+      properties:
+        logon_id:
+          type: string
+          nullable: true
+        linked_logon_id:
+          type: string
+          nullable: true
+        ts_session_id:
+          type: string
+          nullable: true
+        logon_type:
+          type: integer
+          nullable: true
+        is_rdp:
+          type: boolean
+          nullable: true
+        disposition:
+          type: string
+          nullable: true
+          description: success | failure | unknown
+        system_name:
+          type: string
+          nullable: true
+        time:
+          type: string
+          format: date-time
+          nullable: true
+        event_code:
+          type: string
+          nullable: true
+
+    ReconstructedSession:
+      type: object
+      required:
+        - logon_id
+        - system_name
+        - event_count
+        - completeness
+        - signals
+        - sample_event_codes
+      properties:
+        logon_id:
+          type: string
+          description: Windows LogonId hex string (e.g. 0x5e37600)
+        system_name:
+          type: string
+          description: Host / system folder name in the case
+        first_seen:
+          type: string
+          format: date-time
+          nullable: true
+        last_seen:
+          type: string
+          format: date-time
+          nullable: true
+        event_count:
+          type: integer
+          minimum: 1
+        completeness:
+          type: string
+          enum: [inferred, open_ended, complete]
+          description: |
+            inferred = no 4624 and no 4634/4647 (typical wipe remnant);
+            open_ended = 4624 without logoff; complete = 4624 and 4634/4647.
+        signals:
+          type: array
+          items:
+            type: string
+          description: e.g. security_log_cleared
+        sample_event_codes:
+          type: array
+          items:
+            type: string
+          description: Top event codes in the group (e.g. 4798, 1102, 5379)
+        linked_logon_id:
+          type: string
+          nullable: true
+        logon_type:
+          type: integer
+          nullable: true
+        is_rdp:
+          type: boolean
+          nullable: true
+        search_query:
+          type: string
+          nullable: true
+          description: Human-readable description of the fan-out filter
+        search_path:
+          type: string
+          nullable: true
+          description: Org-relative Search triage URL with df filters for system + LogonId
+        notes:
+          type: string
+          nullable: true
+          description: e.g. reboot LogonId recycle caveat
+
+    OrganizationIdentity:
+      type: object
+      required:
+        - id
+        - display_name
+        - is_machine_account
+        - account_type
+        - username_variants
+        - system_names
+        - artifact_sources
+      properties:
+        id:
+          type: integer
+        sid:
+          type: string
+          nullable: true
+        display_name:
+          type: string
+        account_type:
+          $ref: "#/components/schemas/AccountType"
+        is_machine_account:
+          type: boolean
+        username_variants:
+          type: array
+          items:
+            type: string
+        profile_paths:
+          type: array
+          items:
+            type: string
+        system_names:
+          type: array
+          items:
+            type: string
+        artifact_sources:
+          type: array
+          items:
+            type: string
+        first_seen:
+          type: string
+          format: date-time
+          nullable: true
+        last_seen:
+          type: string
+          format: date-time
+          nullable: true
+        observed_groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupObservation"
+        observed_privileges:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegeObservation"
+        rdp_destinations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RdpDestinationObservation"
+        group_count:
+          type: integer
+          description: Convenience count for list views
+        privilege_count:
+          type: integer
+        high_privilege:
+          type: boolean
+          description: True when any Se* considered sensitive was observed (implementation-defined allowlist)
+
+    IdentityListResponse:
+      type: object
+      required: [results, count, page, page_size]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationIdentity"
+        count:
+          type: integer
+        total_count:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        user_count:
+          type: integer
+          description: Non-machine identities
+        machine_count:
+          type: integer
+
+    IdentityLookupResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationIdentity"
+        count:
+          type: integer
+
+    IdentitySyncResponse:
+      type: object
+      required: [synced_count]
+      properties:
+        synced_count:
+          type: integer
+        created:
+          type: integer
+        updated:
+          type: integer
+        message:
+          type: string
+
+    IdentityActivityResponse:
+      type: object
+      properties:
+        hits:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+        from:
+          type: integer
+        size:
+          type: integer
+
+    IdentitySessionsResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconstructedSession"
+        count:
+          type: integer
+
+    SessionEventHit:
+      type: object
+      description: |
+        Slim EVTX _source projection for session timeline labels.
+        Clients derive action text via Event ID / channel / OCSF heuristics
+        (message is optional and often absent).
+      properties:
+        type:
+          type: string
+          example: evtx
+        "@timestamp":
+          description: Event time (ISO string or epoch ms)
+          oneOf:
+            - type: string
+            - type: number
+          nullable: true
+        system_name:
+          type: string
+          nullable: true
+        class_uid:
+          type: integer
+          nullable: true
+        disposition_id:
+          type: integer
+          nullable: true
+        logon_type_id:
+          type: integer
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+        unmapped:
+          type: object
+          additionalProperties: true
+        src_endpoint:
+          type: object
+          additionalProperties: true
+          nullable: true
+        resources:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        finding_info:
+          type: object
+          additionalProperties: true
+          nullable: true
+
+    SessionEventsResponse:
+      type: object
+      required: [results, count, system_name, logon_id]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionEventHit"
+        count:
+          type: integer
+        system_name:
+          type: string
+        logon_id:
+          type: string
+
+    IdentityGroupsResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroupObservation"
+        count:
+          type: integer
+        empty_reason:
+          type: string
+          nullable: true
+          description: Explains missing audit/collection when results empty
+
+    IdentityPrivilegesResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivilegeObservation"
+        count:
+          type: integer
+        empty_reason:
+          type: string
+          nullable: true
+
+    IdentityRdpResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/RdpDestinationObservation"
+        count:
+          type: integer
+        empty_reason:
+          type: string
+          nullable: true
+          description: May note mstsc /public or missing NTUSER
