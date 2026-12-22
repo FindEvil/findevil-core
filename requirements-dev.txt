@@ -1,4 +1,4 @@
 # Dev/CI tooling (install: pip install -r requirements-dev.txt)
-ruff>=0.16.6
+ruff>=0.17.7
 pip-audit>=2.10.1
 pre-commit>=4.7.0
