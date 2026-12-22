@@ -6,7 +6,7 @@ Concise runbooks for running, securing, and troubleshooting the Find Evil Core /
 
 | Doc | Use when |
 |-----|----------|
-| [docker.md](docker.md) | First run, Compose profiles, Celery, PostgreSQL, pilot provisioning |
+| [docker.md](docker.md) | One-command Core install (`curl … install.sh`), first run, Compose profiles, Celery, PostgreSQL, pilot provisioning |
 | [demo-data-retention.md](demo-data-retention.md) | Public demo resets and retention policy |
 
 ## Platform workflows

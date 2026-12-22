@@ -1,6 +1,21 @@
 # Docker (Find Evil Core stack)
 
-## Install on one computer
+## One-command install
+
+Release deploy without cloning this repository (Docker + Compose v2 on macOS or Linux):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FindEvil/findevil-core/main/install.sh | sh
+```
+
+The script verifies Docker and Compose v2, fetches `docker-compose.core.yml` and `VERSION`, writes a `.env` with strong generated secrets when none exists (never overwrites an existing `.env`), pulls `v0.1.0` images, and starts the stack at **http://127.0.0.1/**.
+
+Optional environment variables:
+
+- `FINDEVIL_DIR` — install directory (default: `./findevil-core`, or `.` when `docker-compose.core.yml` is already present)
+- `FINDEVIL_VERSION` — image tag (default: `v` + `VERSION`, e.g. `v0.1.0`)
+
+## Install from source
 
 From the repository folder:
 

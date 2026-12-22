@@ -11,7 +11,11 @@ RAW_BASE="${FINDEVIL_RAW_BASE_URL:-https://raw.githubusercontent.com/FindEvil/fi
 COMPOSE_FILE_NAME="docker-compose.core.yml"
 MIN_RAM_BYTES=17179869184
 MAP_COUNT_MIN=262144
-APP_URL="http://127.0.0.1/"
+SETUP_URL="${FINDEVIL_APP_URL:-http://127.0.0.1/setup}"
+APP_HOME_URL="http://127.0.0.1/"
+HEALTH_URL="${FINDEVIL_HEALTH_URL:-http://127.0.0.1/api/health}"
+HEALTH_ATTEMPTS="${FINDEVIL_HEALTH_ATTEMPTS:-40}"
+HEALTH_SLEEP_SECONDS="${FINDEVIL_HEALTH_SLEEP_SECONDS:-3}"
 
 die() {
   printf '%s\n' "$1" >&2
@@ -162,6 +166,77 @@ compose() {
   docker compose -f "$INSTALL_DIR/$COMPOSE_FILE_NAME" --env-file "$INSTALL_DIR/.env" "$@"
 }
 
+logs_hint() {
+  printf '  docker compose -f %s/%s --env-file %s/.env logs -f\n' "$INSTALL_DIR" "$COMPOSE_FILE_NAME" "$INSTALL_DIR"
+}
+
+probe_health() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 3 "$HEALTH_URL" >/dev/null
+    return $?
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=3).read()' "$HEALTH_URL" >/dev/null
+    return $?
+  fi
+  return 1
+}
+
+wait_for_ready() {
+  attempt=1
+  while [ "$attempt" -le "$HEALTH_ATTEMPTS" ]; do
+    if probe_health; then
+      return 0
+    fi
+    sleep "$HEALTH_SLEEP_SECONDS"
+    attempt=$((attempt + 1))
+  done
+  return 1
+}
+
+is_wsl() {
+  if [ -n "${WSL_DISTRO_NAME:-}" ]; then
+    return 0
+  fi
+  if [ -r /proc/version ] && grep -qi microsoft /proc/version 2>/dev/null; then
+    return 0
+  fi
+  return 1
+}
+
+has_desktop_session() {
+  if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    return 0
+  fi
+  return 1
+}
+
+open_browser() {
+  url="$1"
+  if [ -n "${FINDEVIL_NO_OPEN:-}" ]; then
+    return 0
+  fi
+  case "$(uname -s 2>/dev/null || true)" in
+    Darwin)
+      if command -v open >/dev/null 2>&1; then
+        open "$url" >/dev/null 2>&1 || true
+      fi
+      return 0
+      ;;
+  esac
+  if is_wsl; then
+    if command -v wslview >/dev/null 2>&1; then
+      wslview "$url" >/dev/null 2>&1 || true
+    elif command -v cmd.exe >/dev/null 2>&1; then
+      cmd.exe /c start "" "$url" >/dev/null 2>&1 || true
+    fi
+    return 0
+  fi
+  if has_desktop_session && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url" >/dev/null 2>&1 &
+  fi
+}
+
 main() {
   require_curl
   require_docker
@@ -179,16 +254,37 @@ main() {
   printf 'Installing Find Evil Core (%s) into %s\n' "$(resolve_version)" "$INSTALL_DIR"
   compose pull
   compose up -d
+  printf 'Waiting for Find Evil Core to become ready (up to %s seconds)...\n' "$((HEALTH_ATTEMPTS * HEALTH_SLEEP_SECONDS))"
+  ready=0
+  if wait_for_ready; then
+    ready=1
+  else
+    cat >&2 <<EOF
+
+Note: Find Evil Core is still warming up (health check timed out).
+Open first-time setup when ready: ${SETUP_URL}
+View logs:
+EOF
+    logs_hint >&2
+    printf '\n' >&2
+  fi
+  if [ "$ready" -eq 1 ]; then
+    open_browser "$SETUP_URL"
+  fi
   cat <<EOF
 
-Find Evil Core is starting.
+Find Evil Core is running.
 
-  Web UI:  ${APP_URL}
-  Data:    ${INSTALL_DIR}
-  Secrets: ${INSTALL_DIR}/.env (chmod 600; back up before upgrades)
+  First-time setup: ${SETUP_URL}
+    (creates the first admin account and organization; closes permanently once an account exists)
+  App after setup:  ${APP_HOME_URL}
+  Data:             ${INSTALL_DIR}
+  Secrets:          ${INSTALL_DIR}/.env (chmod 600; back up before upgrades)
 
 View logs:
-  docker compose -f ${INSTALL_DIR}/${COMPOSE_FILE_NAME} --env-file ${INSTALL_DIR}/.env logs -f
+EOF
+  logs_hint
+  cat <<EOF
 
 Stop the stack:
   docker compose -f ${INSTALL_DIR}/${COMPOSE_FILE_NAME} --env-file ${INSTALL_DIR}/.env down

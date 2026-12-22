@@ -6,24 +6,7 @@ Upload forensic artifacts, run fast Rust and Python parsers (EVTX, MFT, Registry
 
 Looking for a fully managed multi-client SaaS? See **Find Evil Forensics** at [findevil.com](https://findevil.com).
 
-## Requirements
-
-- Docker Desktop, or Docker Engine with the Compose plugin
-- **16 GB RAM minimum** (no demo mode). Elasticsearch uses a single small node with a 2 GB Java heap alongside the API, Celery workers, PostgreSQL, Redis, and the Speakeasy sandbox.
-- More than 10 GB of free disk space
-- On Linux with Docker Engine, raise `vm.max_map_count=262144` for Elasticsearch before starting
-- On Apple Silicon, set `TARGETARCH=arm64` when building locally
-- On Windows, use Docker Desktop with the WSL2 backend and run commands inside a WSL2 Linux directory
-
-## Release Quick Start (`docker-compose.core.yml`)
-
-Once container images are published for a release (starting at `v0.1.0`), deploy with the pinned Core Compose file:
-
-```bash
-cp .env.example .env
-# Edit .env to set POSTGRES_PASSWORD, DJANGO_SECRET_KEY, and INTEGRATION_CREDENTIALS_KEY
-FINDEVIL_VERSION=v0.1.0 docker compose -f docker-compose.core.yml --env-file .env up -d
-```
+## Quick Start
 
 <!-- ONE-COMMAND-INSTALLER:START -->
 
@@ -33,7 +16,7 @@ FINDEVIL_VERSION=v0.1.0 docker compose -f docker-compose.core.yml --env-file .en
 curl -fsSL https://raw.githubusercontent.com/FindEvil/findevil-core/main/install.sh | sh
 ```
 
-The installer checks Docker, downloads `docker-compose.core.yml` (and `VERSION` if needed), creates a `.env` with generated secrets when none exists (never overwrites an existing `.env`), pulls release images, and starts the stack at **http://127.0.0.1/**.
+The installer checks Docker, downloads `docker-compose.core.yml` (and `VERSION` if needed), creates a `.env` with generated secrets when none exists (never overwrites an existing `.env`), pulls release images, and starts the stack. Open **http://127.0.0.1/setup** for first-time account setup; after that, use **http://127.0.0.1/**.
 
 Optional environment variables:
 
@@ -42,7 +25,28 @@ Optional environment variables:
 
 <!-- ONE-COMMAND-INSTALLER:END -->
 
-## Source Quick Start (Local Development)
+## Requirements
+
+- Docker Desktop, or Docker Engine with the Compose plugin
+- **16 GB RAM minimum** (no demo mode). Elasticsearch uses a single small node with a 2 GB Java heap alongside the API, Celery workers, PostgreSQL, Redis, and the Speakeasy sandbox.
+- More than 10 GB of free disk space
+- On Linux with Docker Engine, raise `vm.max_map_count=262144` for Elasticsearch before starting
+- On Apple Silicon, set `TARGETARCH=arm64` when building locally
+- On Windows, use Docker Desktop with the WSL2 backend and run commands inside a WSL2 Linux directory
+
+## Manual & Source Install
+
+### Manual Docker Compose
+
+Once container images are published for a release (starting at `v0.1.0`), deploy with the pinned Core Compose file:
+
+```bash
+cp .env.example .env
+# Edit .env to set POSTGRES_PASSWORD, DJANGO_SECRET_KEY, and INTEGRATION_CREDENTIALS_KEY
+FINDEVIL_VERSION=v0.1.0 docker compose -f docker-compose.core.yml --env-file .env up -d
+```
+
+### From source
 
 Run from the repository root:
 
